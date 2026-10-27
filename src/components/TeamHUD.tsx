@@ -1,0 +1,113 @@
+import { useEffect, useRef, useState } from 'react'
+import { battleConfig } from '../config/battleConfig.ts'
+import { director } from '../systems/GameDirector.ts'
+import { teamHealthBar, teamHealthPercent } from '../systems/BattleSystem.ts'
+import { isNpcId } from '../systems/attractMode.ts'
+import type { TeamId, TeamState } from '../types/Team.ts'
+import { formatScore } from '../utils/format.ts'
+import { useAnimatedNumber } from './useAnimatedNumber.ts'
+
+export function TeamHUD({ team, side }: { team: TeamState; side: 'left' | 'right' }) {
+  const score = useAnimatedNumber(team.score)
+  const plate = fighterPlate(team.id)
+  const teamBar = teamHealthBar(team.health, team.maxHealth)
+  const teamShown = teamHealthPercent(team.health, team.maxHealth)
+  const health = plate ? Math.min(teamBar, plate.bar) : teamBar
+  const shown = plate ? Math.min(teamShown, plate.shown) : teamShown
+  const pips = Math.round(team.momentum * 5)
+  const [scorePulse, setScorePulse] = useState(false)
+  const [hurt, setHurt] = useState(false)
+  const [ghost, setGhost] = useState(health)
+  const [delta, setDelta] = useState(0)
+  const ghostRef = useRef(health)
+  const scoreRef = useRef(team.score)
+
+  useEffect(() => {
+    const gained = Math.round(team.score - scoreRef.current)
+    scoreRef.current = team.score
+    setScorePulse(true)
+    const timer = window.setTimeout(() => setScorePulse(false), 280)
+    if (gained <= 0) return () => window.clearTimeout(timer)
+    setDelta(gained)
+    const fade = window.setTimeout(() => setDelta(0), 720)
+    return () => {
+      window.clearTimeout(timer)
+      window.clearTimeout(fade)
+    }
+  }, [team.score])
+
+  useEffect(() => {
+    if (health >= ghostRef.current - 0.05) {
+      ghostRef.current = health
+      setGhost(health)
+      return
+    }
+    setHurt(true)
+    const flash = window.setTimeout(() => setHurt(false), 320)
+    const timer = window.setTimeout(() => {
+      ghostRef.current = health
+      setGhost(health)
+    }, 300)
+    return () => {
+      window.clearTimeout(flash)
+      window.clearTimeout(timer)
+    }
+  }, [health])
+
+  return (
+    <section className={`team-hud team-${team.id} side-${side}${hurt ? ' hurt' : ''}`} aria-label={`${battleConfig.teamNames[team.id]} team`}>
+      <div className="team-name">
+        <TeamMark team={team.id} />
+        <span className="team-kicker">{team.id === 'red' ? 'TEAM A' : 'TEAM B'}</span>
+        <span className="team-label">{battleConfig.teamFace[team.id]}</span>
+      </div>
+      <div className={`team-score${scorePulse || hurt ? ' hit' : ''}`}>{shown}%</div>
+      <div className="territory" title="Territory strength">
+        <div className="territory-ghost" style={{ width: `${ghost}%` }} />
+        <div className="territory-fill" style={{ width: `${health}%` }}>
+          <i className="territory-glint" />
+        </div>
+      </div>
+      <div className="team-attack" aria-label={`${battleConfig.teamNames[team.id]} attack total`}>
+        <span className="bolt" aria-hidden="true">⚡</span>
+        <span className="team-points">{formatScore(score)}</span>
+        {delta > 0 && <em className="score-delta">+{formatScore(delta)}</em>}
+      </div>
+      <div className="team-meta">
+        <span className="fighters">{team.playerCount}</span>
+        <span className="momentum" aria-label={`${battleConfig.teamNames[team.id]} momentum`}>
+          {Array.from({ length: 5 }, (_, index) => (
+            <i key={index} className={index < pips ? 'on' : ''} />
+          ))}
+        </span>
+      </div>
+    </section>
+  )
+}
+
+/** Plate percent follows the fighters still standing, so it leaves 100 as soon as that side is hit. */
+function fighterPlate(teamId: TeamId): { shown: number; bar: number } | null {
+  const roster = teamId === 'red' ? battleConfig.rosterRed : battleConfig.rosterBlue
+  let hp = 0
+  let counted = 0
+  for (const player of director.players.players.values()) {
+    if (player.team !== teamId || player.isNpc || isNpcId(player.id)) continue
+    counted += 1
+    const body = director.players.bodies.get(player.id)
+    if (!body || body.hp <= 0 || body.dying > 0) continue
+    hp += body.hp
+  }
+  const slots = Math.max(roster, counted)
+  if (slots <= 0) return null
+  const max = slots * battleConfig.playerHealth
+  return { shown: teamHealthPercent(hp, max), bar: teamHealthBar(hp, max) }
+}
+
+function TeamMark({ team }: { team: TeamId }) {
+  return (
+    <span className="team-flag" aria-hidden="true">
+      {battleConfig.teamMark[team]}
+    </span>
+  )
+}
+
