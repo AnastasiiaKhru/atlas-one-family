@@ -61,7 +61,7 @@ export function subscribeRound(listener: RoundListener): () => void {
 }
 
 function postRound(stamp: RoundStamp): void {
-  if (typeof BroadcastChannel === 'undefined') return
+  if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') return
   const channel = new BroadcastChannel(CHANNEL_NAME)
   channel.postMessage(stamp)
   channel.close()

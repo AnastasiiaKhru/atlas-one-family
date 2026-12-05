@@ -127,7 +127,7 @@ export function postBattle(message: BattleMessage): void {
 let sharedChannel: BroadcastChannel | null = null
 
 function battleBus(): BroadcastChannel | null {
-  if (typeof BroadcastChannel === 'undefined') return null
+  if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') return null
   if (!sharedChannel) sharedChannel = new BroadcastChannel(CHANNEL_NAME)
   return sharedChannel
 }

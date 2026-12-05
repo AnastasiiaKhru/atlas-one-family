@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react'
 import { openCaptureWindow } from '../broadcast/stage.ts'
-import { countryChoices, GIFT_LABELS, ROLE_LABEL, ROLES } from './logic.ts'
+import { countryRegions } from './countries.ts'
+import { GIFT_LABELS, ROLE_LABEL, ROLES } from './logic.ts'
 import type { AtlasModel } from './useAtlas.ts'
 
-const choices = countryChoices()
+const regions = countryRegions()
 
 export function AdminPanel({ model, safeZones, onSafeZones }: { model: AtlasModel; safeZones: boolean; onSafeZones: (value: boolean) => void }) {
   const [countryId, setCountryId] = useState('ca')
@@ -20,6 +21,12 @@ export function AdminPanel({ model, safeZones, onSafeZones }: { model: AtlasMode
   const run = useRef(0)
 
   const send = model.send
+  const setCamera = (on: boolean) => {
+    window.dispatchEvent(new CustomEvent('atlas-camera', { detail: on }))
+    const channel = new BroadcastChannel('atlas-camera')
+    channel.postMessage({ on })
+    channel.close()
+  }
 
   const testAll = () => {
     if (testing) return
@@ -56,13 +63,7 @@ export function AdminPanel({ model, safeZones, onSafeZones }: { model: AtlasMode
         <h2>Country check-in</h2>
         <label>
           Country
-          <select value={countryId} onChange={(event) => setCountryId(event.target.value)}>
-            {choices.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
-            ))}
-          </select>
+          <CountrySelect value={countryId} onChange={setCountryId} />
         </label>
         <button type="button" onClick={() => send({ type: 'checkin', countryId })}>
           Add country
@@ -92,13 +93,7 @@ export function AdminPanel({ model, safeZones, onSafeZones }: { model: AtlasMode
         </label>
         <label>
           Country
-          <select value={giftCountry} onChange={(event) => setGiftCountry(event.target.value)}>
-            {choices.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
-            ))}
-          </select>
+          <CountrySelect value={giftCountry} onChange={setGiftCountry} />
         </label>
         <div className="atlas-choice">
           {GIFT_LABELS.map((label) => (
@@ -127,13 +122,7 @@ export function AdminPanel({ model, safeZones, onSafeZones }: { model: AtlasMode
         </label>
         <label>
           Country
-          <select value={memberCountry} onChange={(event) => setMemberCountry(event.target.value)}>
-            {choices.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
-            ))}
-          </select>
+          <CountrySelect value={memberCountry} onChange={setMemberCountry} />
         </label>
         <label>
           Role
@@ -212,7 +201,31 @@ export function AdminPanel({ model, safeZones, onSafeZones }: { model: AtlasMode
         <button type="button" onClick={() => openCaptureWindow()}>
           Open capture window
         </button>
+        <div className="atlas-row">
+          <button type="button" onClick={() => setCamera(true)}>
+            Start camera
+          </button>
+          <button type="button" onClick={() => setCamera(false)}>
+            Stop camera
+          </button>
+        </div>
       </section>
     </aside>
+  )
+}
+
+function CountrySelect({ value, onChange }: { value: string; onChange: (id: string) => void }) {
+  return (
+    <select value={value} onChange={(event) => onChange(event.target.value)}>
+      {regions.map((region) => (
+        <optgroup key={region.name} label={region.name}>
+          {region.countries.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.name}
+            </option>
+          ))}
+        </optgroup>
+      ))}
+    </select>
   )
 }

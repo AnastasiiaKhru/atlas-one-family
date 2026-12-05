@@ -245,7 +245,7 @@ test('gift streak scores only at repeatEnd and maps the attack', () => {
 test('a defeated player disappears and the next battle starts clean', () => {
   const players = new PlayerSystem()
   players.add({ id: 'u5', username: 'ace', team: 'blue', avatarUrl: 'https://cdn.example/a.png', avatarKey: '', initials: 'A' })
-  players.strike('u5', 500)
+  players.strike('u5', battleConfig.playerHealth)
   for (let frame = 0; frame < 40; frame += 1) players.update(0.05, frame)
   assert.equal(players.players.has('u5'), false)
   players.add({ id: 'u5', username: 'ace', team: 'blue', avatarUrl: '', avatarKey: '', initials: 'A' })

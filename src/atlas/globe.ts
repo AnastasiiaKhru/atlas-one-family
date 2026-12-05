@@ -29,13 +29,27 @@ interface Spark {
   life: number
 }
 
+interface SkyStar {
+  x: number
+  y: number
+  vx: number
+  vy: number
+  size: number
+  born: number
+  life: number
+  fade: number
+  twinkle: number
+  phase: number
+  color: string
+}
+
 export class EarthView {
   private readonly ctx: CanvasRenderingContext2D
   private readonly samples: Sample[] = []
   private readonly buffer: HTMLCanvasElement
   private readonly bctx: CanvasRenderingContext2D
   private readonly pixels: ImageData
-  private readonly stars: { x: number; y: number; r: number; a: number }[]
+  private readonly stars: SkyStar[]
   private day: ImageData | null = null
   private night: ImageData | null = null
   private raf = 0
@@ -47,8 +61,18 @@ export class EarthView {
   private readonly flags = new Map<string, HTMLImageElement>()
   private hotId = ''
   private hotUntil = 0
-  private backup = 0
+  private wave = -1
+  private party = 0
+  private packet: { id: string; name: string; label: string; t: number } | null = null
   private sparks: Spark[] = []
+  private starClock = 0
+  private scene: { kind: 'backup' | 'celebrate'; t0: number; count: number } | null = null
+  private sceneAge = -1
+  private sceneKind: '' | 'backup' | 'celebrate' = ''
+  private turnRate = 2.4
+  private spinBudget = 0
+  private blastRadius = 0
+  private citiesHold = 0
   private effectsOn = true
   private reduced = false
   private running = false
@@ -67,12 +91,12 @@ export class EarthView {
     if (!bctx) throw new Error('Canvas is unavailable')
     this.bctx = bctx
     this.pixels = bctx.createImageData(MAP, MAP)
-    this.stars = Array.from({ length: 80 }, () => ({
-      x: Math.random() * STAGE_W,
-      y: Math.random() * STAGE_H,
-      r: Math.random() * 1.2 + 0.3,
-      a: Math.random() * 0.45 + 0.12,
-    }))
+    const skyNow = performance.now()
+    this.stars = Array.from({ length: 78 }, () => {
+      const star = this.makeStar(skyNow)
+      star.born = skyNow - Math.random() * star.life
+      return star
+    })
     this.reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     this.buildSamples()
     this.paintFallback()
@@ -99,8 +123,16 @@ export class EarthView {
   setEffects(enabled: boolean): void {
     this.effectsOn = enabled
     if (!enabled) {
-      this.backup = 0
+      this.wave = -1
+      this.party = 0
+      this.packet = null
       this.sparks = []
+      this.scene = null
+      this.sceneAge = -1
+      this.sceneKind = ''
+      this.blastRadius = 0
+      this.citiesHold = 0
+      this.spinBudget = 0
     }
   }
 
@@ -116,39 +148,98 @@ export class EarthView {
 
   pulseBackup(): void {
     if (!this.effectsOn) return
-    this.backup = 1
+    this.wave = -1
+    this.scene = { kind: 'backup', t0: performance.now(), count: 0 }
   }
 
-  celebrate(): void {
-    if (!this.effectsOn || this.reduced) return
-    this.sparks = Array.from({ length: 16 }, (_, index) => ({
-      angle: (index / 16) * Math.PI * 2,
-      distance: RADIUS + 6,
-      life: 1,
-    }))
+  deliverGift(id: string, name: string, label: string): void {
+    if (!this.effectsOn) return
+    this.packet = { id, name, label, t: 0 }
+  }
+
+  celebrate(count = 0): void {
+    if (!this.effectsOn) return
+    this.party = 1
+    this.sparks = []
+    this.scene = { kind: 'celebrate', t0: performance.now(), count }
+    if (!this.reduced) this.spinBudget = 4.4
   }
 
   private frame = (now: number): void => {
     if (!this.running) return
     const dt = Math.min(0.05, (now - this.last) / 1000)
     this.last = now
-    if (this.target != null) {
+    if (this.spinBudget > 0) {
+      const pace = 1.05 + Math.min(1.5, this.spinBudget * 0.28)
+      const step = Math.min(this.spinBudget, dt * pace)
+      this.spin -= step
+      this.spinBudget -= step
+      if (this.spinBudget <= 0) {
+        const newest = this.markers[0]
+        if (newest) {
+          this.target = (newest.lon * Math.PI) / 180
+          this.turnRate = 2.2
+          this.holdUntil = 0
+        }
+      }
+    } else if (this.target != null) {
       const delta = wrap(this.target - this.spin)
-      this.spin += delta * Math.min(1, dt * 2.4)
+      this.spin += delta * Math.min(1, dt * this.turnRate)
       if (Math.abs(delta) < 0.012) {
         this.spin = this.target
         this.target = null
+        this.turnRate = 2.4
         this.holdUntil = now + 8000
       }
     } else if (now > this.holdUntil && !this.reduced) {
       this.spin -= dt * 0.045
     }
-    this.backup = Math.max(0, this.backup - dt / 6.2)
+    if (this.wave >= 0) {
+      this.wave += dt / 1.7
+      if (this.wave > 1.05) this.wave = -1
+    }
+    this.party = Math.max(0, this.party - dt / 2.3)
+    if (this.packet) {
+      this.packet.t += dt / 1.65
+      if (this.packet.t > 1.45) this.packet = null
+    }
     for (const spark of this.sparks) {
       spark.life -= dt * 0.34
       spark.distance += dt * 28
     }
     this.sparks = this.sparks.filter((spark) => spark.life > 0)
+    if (this.scene) {
+      this.sceneAge = (now - this.scene.t0) / 1000
+      this.sceneKind = this.scene.kind
+      const age = this.sceneAge
+      const full = RADIUS + 70
+      if (this.scene.kind === 'backup') {
+        if (age < 0.4) this.blastRadius = 0
+        else if (age < 2.6) {
+          const travel = (age - 0.4) / 2.2
+          const eased = 1 - (1 - travel) ** 3
+          this.blastRadius = 130 + eased * (full - 130)
+        } else if (age < 4.8) this.blastRadius = full
+        else if (age < 6.8) {
+          const travel = (age - 4.8) / 2
+          this.blastRadius = full * (1 - travel * travel)
+        } else this.blastRadius = 0
+      } else if (this.scene.count >= 50 && age > 5) {
+        const travel = Math.min(1, (age - 5) / 1.8)
+        const eased = 1 - (1 - travel) ** 3
+        this.blastRadius = 130 + eased * (full - 130)
+      }
+      if (age > 7.15) {
+        const lockNight = this.scene.kind === 'celebrate' && this.scene.count >= 50
+        this.scene = null
+        this.sceneAge = -1
+        this.sceneKind = ''
+        if (lockNight) {
+          this.citiesHold = 1
+          this.blastRadius = full
+        } else if (this.citiesHold < 0.5) this.blastRadius = 0
+      }
+    }
     this.draw(now)
     this.raf = requestAnimationFrame(this.frame)
   }
@@ -156,30 +247,28 @@ export class EarthView {
   private draw(now: number): void {
     const ctx = this.ctx
     ctx.clearRect(0, 0, STAGE_W, STAGE_H)
-    for (const star of this.stars) {
-      ctx.fillStyle = `rgba(244, 236, 214, ${star.a})`
-      ctx.beginPath()
-      ctx.arc(star.x, star.y, star.r, 0, Math.PI * 2)
-      ctx.fill()
-    }
+    this.drawStars(now)
 
+    const shown = this.nightLevel()
     const floor = ctx.createRadialGradient(CX, CY + RADIUS * 0.2, 20, CX, CY + 40, RADIUS)
-    floor.addColorStop(0, `rgba(228, 197, 122, ${0.14 + this.backup * 0.2})`)
+    floor.addColorStop(0, `rgba(228, 197, 122, ${0.14 * (1 - shown * 0.8)})`)
     floor.addColorStop(1, 'rgba(228, 197, 122, 0)')
     ctx.fillStyle = floor
     ctx.beginPath()
     ctx.ellipse(CX, CY + RADIUS * 0.72, RADIUS * 0.78, 46, 0, 0, Math.PI * 2)
     ctx.fill()
 
-    const air = ctx.createRadialGradient(CX, CY, RADIUS * 0.86, CX, CY, RADIUS * 1.08)
+    const air = ctx.createRadialGradient(CX, CY, RADIUS * 0.72, CX, CY, RADIUS * 1.22)
     air.addColorStop(0, 'rgba(80, 170, 255, 0)')
-    air.addColorStop(0.55, `rgba(90, 170, 255, ${0.12 + this.backup * 0.22})`)
+    air.addColorStop(0.62, `rgba(70, 150, 255, ${0.28 * (1 - shown * 0.7)})`)
+    air.addColorStop(0.82, 'rgba(40, 110, 220, 0.16)')
     air.addColorStop(1, 'rgba(90, 170, 255, 0)')
     ctx.fillStyle = air
     ctx.beginPath()
     ctx.arc(CX, CY, RADIUS * 1.08, 0, Math.PI * 2)
     ctx.fill()
 
+    this.drawMilestone()
     this.shadeSphere()
     ctx.save()
     ctx.beginPath()
@@ -188,35 +277,29 @@ export class EarthView {
     ctx.imageSmoothingEnabled = true
     ctx.imageSmoothingQuality = 'high'
     ctx.drawImage(this.buffer, CX - RADIUS, CY - RADIUS, RADIUS * 2, RADIUS * 2)
-    const sheen = ctx.createRadialGradient(CX - RADIUS * 0.3, CY - RADIUS * 0.36, 6, CX - RADIUS * 0.05, CY - RADIUS * 0.08, RADIUS * 0.62)
-    sheen.addColorStop(0, 'rgba(255,255,255,0.5)')
-    sheen.addColorStop(0.14, 'rgba(186, 220, 255, 0.16)')
-    sheen.addColorStop(0.42, 'rgba(0,0,0,0)')
-    sheen.addColorStop(1, 'rgba(0, 8, 24, 0.42)')
+    const sheen = ctx.createRadialGradient(CX, CY, RADIUS * 0.72, CX, CY, RADIUS)
+    sheen.addColorStop(0, 'rgba(0,0,0,0)')
+    sheen.addColorStop(1, `rgba(0, 8, 24, ${0.28 * (1 - shown * 0.8)})`)
     ctx.fillStyle = sheen
     ctx.fillRect(CX - RADIUS, CY - RADIUS, RADIUS * 2, RADIUS * 2)
     ctx.restore()
 
-    this.drawOrbit()
     ctx.beginPath()
     ctx.arc(CX, CY, RADIUS + 1.5, 0, Math.PI * 2)
-    ctx.strokeStyle = `rgba(186, 220, 255, ${0.45 + this.backup * 0.35})`
+    ctx.strokeStyle = 'rgba(186, 220, 255, 0.45)'
     ctx.lineWidth = 1.25
     ctx.stroke()
     ctx.beginPath()
     ctx.arc(CX, CY, RADIUS + 5, 0, Math.PI * 2)
-    ctx.strokeStyle = `rgba(228, 197, 122, ${0.28 + this.backup * 0.4})`
-    ctx.lineWidth = 1 + this.backup * 5
+    ctx.strokeStyle = 'rgba(228, 197, 122, 0.28)'
+    ctx.lineWidth = 1
     ctx.stroke()
-    if (this.backup > 0.05) {
-      ctx.beginPath()
-      ctx.arc(CX, CY, RADIUS + 10 + this.backup * 16, 0, Math.PI * 2)
-      ctx.strokeStyle = `rgba(90, 180, 255, ${this.backup * 0.45})`
-      ctx.lineWidth = 2
-      ctx.stroke()
-    }
 
+    this.drawWave()
     this.drawLinks(now)
+    this.drawReturnStreaks()
+    this.drawNightBloom()
+    this.drawPacket()
     for (const spark of this.sparks) {
       ctx.fillStyle = `rgba(243, 212, 138, ${spark.life})`
       ctx.beginPath()
@@ -225,79 +308,263 @@ export class EarthView {
     }
   }
 
+  private inSky(x: number, y: number): boolean {
+    if (x < 16 || x > STAGE_W - 16 || y < 500 || y > 1472) return false
+    if (Math.hypot(x - CX, y - CY) < RADIUS + 18) return false
+    if (y > 1194 && y < 1304 && x > 210 && x < 870) return false
+    if (y > 1368 && x > 80 && x < STAGE_W - 80) return false
+    return true
+  }
+
+  private skyPoint(): { x: number; y: number } {
+    const pockets = [
+      [18, 150, 520, 760],
+      [910, 1062, 520, 760],
+      [18, 130, 980, 1340],
+      [950, 1062, 980, 1340],
+      [160, 920, 500, 640],
+    ]
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      let x: number
+      let y: number
+      if (Math.random() < 0.34) {
+        const pocket = pockets[Math.floor(Math.random() * pockets.length)]
+        x = pocket[0] + Math.random() * (pocket[1] - pocket[0])
+        y = pocket[2] + Math.random() * (pocket[3] - pocket[2])
+      } else {
+        const angle = Math.random() * Math.PI * 2
+        const reach = Math.random()
+        const dist = RADIUS + 32 + reach * reach * 230
+        x = CX + Math.cos(angle) * dist
+        y = CY + Math.sin(angle) * dist
+      }
+      if (this.inSky(x, y)) return { x, y }
+    }
+    return { x: 36 + Math.random() * 80, y: 540 + Math.random() * 120 }
+  }
+
+  private makeStar(now: number): SkyStar {
+    const spot = this.skyPoint()
+    const awayX = spot.x - CX
+    const awayY = spot.y - CY
+    const len = Math.hypot(awayX, awayY) || 1
+    const speed = 0.55 + Math.random() * 1.15
+    const turn = Math.random() < 0.5 ? 1 : -1
+    const tone = Math.random()
+    return {
+      x: spot.x,
+      y: spot.y,
+      vx: ((-awayY / len) * turn + (awayX / len) * 0.22) * speed,
+      vy: ((awayX / len) * turn + (awayY / len) * 0.22) * speed,
+      size: 0.55 + Math.random() * 0.7,
+      born: now,
+      life: 16000 + Math.random() * 18000,
+      fade: 2200 + Math.random() * 1600,
+      twinkle: 0.25 + Math.random() * 0.45,
+      phase: Math.random() * Math.PI * 2,
+      color: tone < 0.12 ? '232, 214, 176' : tone < 0.28 ? '198, 216, 242' : '244, 247, 252',
+    }
+  }
+
+  private drawStars(now: number): void {
+    const ctx = this.ctx
+    const t = now / 1000
+    const dt = this.starClock ? Math.min(0.05, (now - this.starClock) / 1000) : 0.016
+    this.starClock = now
+    for (const star of this.stars) {
+      let age = now - star.born
+      if (!this.reduced) {
+        star.x += star.vx * dt
+        star.y += star.vy * dt
+      }
+      if (!this.inSky(star.x, star.y) && age < star.life - star.fade) {
+        star.born = now - (star.life - star.fade)
+        age = star.life - star.fade
+      }
+      if (age >= star.life) {
+        const next = this.makeStar(now)
+        star.x = next.x
+        star.y = next.y
+        star.vx = next.vx
+        star.vy = next.vy
+        star.size = next.size
+        star.born = now
+        star.life = next.life
+        star.fade = next.fade
+        star.twinkle = next.twinkle
+        star.phase = next.phase
+        star.color = next.color
+        age = 0
+      }
+      if (Math.hypot(star.x - CX, star.y - CY) < RADIUS + 12) continue
+      const fade = Math.min(star.fade, star.life * 0.32)
+      let env = 1
+      if (age < fade) env = age / fade
+      else if (age > star.life - fade) env = Math.max(0, (star.life - age) / fade)
+      env = env * env * (3 - 2 * env)
+      const wave = this.reduced ? 0.7 : 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * star.twinkle + star.phase))
+      const alpha = env * wave
+      if (alpha < 0.04) continue
+      ctx.fillStyle = `rgba(${star.color}, ${alpha})`
+      ctx.beginPath()
+      ctx.arc(star.x, star.y, star.size, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  }
+
+  private drawWave(): void {
+    if (this.wave < 0 || this.wave > 1) return
+    const ctx = this.ctx
+    const radius = 120 + this.wave * (RADIUS + 24 - 120)
+    ctx.beginPath()
+    ctx.arc(CX, CY, radius, 0, Math.PI * 2)
+    ctx.strokeStyle = `rgba(186, 230, 255, ${0.9 * (1 - this.wave)})`
+    ctx.lineWidth = 5
+    ctx.stroke()
+    ctx.beginPath()
+    ctx.arc(CX, CY, Math.max(8, radius - 16), 0, Math.PI * 2)
+    ctx.strokeStyle = `rgba(243, 212, 138, ${0.45 * (1 - this.wave)})`
+    ctx.lineWidth = 2
+    ctx.stroke()
+  }
+
+  private drawPacket(): void {
+    const packet = this.packet
+    if (!packet) return
+    const marker = this.markers.find((item) => item.id === packet.id)
+    if (!marker) return
+    const point = project(marker.lat, marker.lon, this.spin)
+    const tx = CX + point.x * RADIUS
+    const ty = CY - point.y * RADIUS
+    const travel = Math.min(1, packet.t)
+    const eased = travel * travel * (3 - 2 * travel)
+    const sx = STAGE_W - 78
+    const sy = 760
+    const x = sx + (tx - sx) * eased
+    const y = sy + (ty - sy) * eased
+    const ctx = this.ctx
+    ctx.save()
+    ctx.strokeStyle = `rgba(150, 210, 255, ${0.65 * (1 - Math.max(0, packet.t - 1))})`
+    ctx.lineWidth = 1.5
+    ctx.beginPath()
+    ctx.moveTo(sx, sy)
+    ctx.lineTo(x, y)
+    ctx.stroke()
+    if (packet.t < 1.05) {
+      ctx.shadowColor = 'rgba(120, 190, 255, 0.8)'
+      ctx.shadowBlur = 16
+      ctx.fillStyle = 'rgba(6, 12, 24, 0.88)'
+      ctx.strokeStyle = '#f3d48a'
+      ctx.lineWidth = 1.5
+      ctx.beginPath()
+      ctx.roundRect(x - 40, y - 15, 80, 30, 8)
+      ctx.fill()
+      ctx.stroke()
+      ctx.shadowBlur = 0
+      ctx.font = '600 13px Outfit, sans-serif'
+      ctx.fillStyle = '#fff8ea'
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText(packet.label.toUpperCase(), x, y)
+    }
+    if (packet.t > 0.84) {
+      ctx.font = '600 22px Outfit, sans-serif'
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'bottom'
+      ctx.lineWidth = 5
+      ctx.strokeStyle = 'rgba(5, 8, 18, 0.9)'
+      ctx.strokeText(packet.name, tx, ty - 22)
+      ctx.fillStyle = '#fff8ea'
+      ctx.fillText(packet.name, tx, ty - 22)
+    }
+    ctx.restore()
+  }
+
   private drawLinks(now: number): void {
     const ctx = this.ctx
-    const visible = this.markers
-      .map((marker) => ({ marker, point: project(marker.lat, marker.lon, this.spin) }))
-      .filter((item) => item.point.z > 0.08)
-    ctx.lineWidth = 1.25
-    ctx.strokeStyle = `rgba(228, 197, 122, ${0.45 + this.backup * 0.4})`
-    for (let i = 0; i < visible.length - 1 && i < 7; i += 1) {
-      const a = visible[i].point
-      const b = visible[i + 1].point
-      const mx = (a.x + b.x) / 2
-      const my = (a.y + b.y) / 2
-      const lift = 1 - Math.min(a.z, b.z)
-      ctx.beginPath()
-      ctx.moveTo(CX + a.x * RADIUS, CY - a.y * RADIUS)
-      ctx.quadraticCurveTo(CX + mx * RADIUS * (1 - lift * 0.35), CY - my * RADIUS * (1 - lift * 0.35) - 18, CX + b.x * RADIUS, CY - b.y * RADIUS)
-      ctx.stroke()
-    }
+    const visible = this.markers.flatMap((marker) => {
+      const place = countryScreen(marker.lat, marker.lon, this.spin)
+      if (place.z <= 0.08) return []
+      return [{ marker, place }]
+    })
+    const freshId = this.markers[0]?.id
+    const waveRadius = this.wave >= 0 ? 120 + this.wave * (RADIUS + 24 - 120) : -1
     const hot = now < this.hotUntil
-    for (const item of visible) {
-      const x = CX + item.point.x * RADIUS
-      const y = CY - item.point.y * RADIUS
-      const active = hot && item.marker.id === this.hotId
-      const scale = 0.7 + item.point.z * 0.4
+    const drafted = [...visible]
+      .sort((a, b) => b.place.z - a.place.z)
+      .map((item) => {
+        const scale = 0.84 + item.place.z * 0.16
+        return { item, x: item.place.x, y: item.place.y, scale, w: 18 * scale, h: 12 * scale }
+      })
+    const laid = layoutFlags(drafted)
+    const pins = drafted
+      .map((pin, index) => ({ ...pin, flag: laid[index] ?? null }))
+      .filter((pin) => Math.hypot(pin.x - CX, pin.y - CY) >= 156)
+    for (const pin of pins) {
+      const active = hot && pin.item.marker.id === this.hotId
       if (active && this.effectsOn) {
-        const pulse = 14 + ((now / 160) % 18)
+        const pulse = 10 + ((now / 160) % 10)
         ctx.beginPath()
-        ctx.arc(x, y, pulse * scale, 0, Math.PI * 2)
+        ctx.arc(pin.x, pin.y, pulse * pin.scale, 0, Math.PI * 2)
         ctx.strokeStyle = 'rgba(243, 212, 138, 0.85)'
         ctx.lineWidth = 2
         ctx.stroke()
       }
+      const fromCore = Math.hypot(pin.x - CX, pin.y - CY)
+      const struck = waveRadius > 0 && Math.abs(fromCore - waveRadius) < 42
+      const bright = pin.item.marker.id === freshId || struck || this.party > 0.2
       ctx.beginPath()
-      ctx.arc(x, y, 6 * scale, 0, Math.PI * 2)
+      ctx.arc(pin.x, pin.y, (bright ? 3.2 : 2.4) * pin.scale, 0, Math.PI * 2)
       ctx.fillStyle = '#fff8ea'
       ctx.fill()
-      ctx.lineWidth = 2
+      ctx.lineWidth = 1.5
       ctx.strokeStyle = '#c8963e'
       ctx.stroke()
-      const w = 36 * scale
-      const h = 26 * scale
-      const fx = x - w / 2
-      const fy = y - h - 12 * scale
-      const flag = this.flagFor(item.marker.id)
+    }
+    for (const pin of pins) {
+      if (!pin.flag) continue
+      const { x: fx, y: fy, w, h } = pin.flag
+      const flag = this.flagFor(pin.item.marker.id)
+      let lift = 0
+      if (this.sceneKind === 'celebrate') {
+        const age = this.sceneAge
+        if (age > 1.7 && age < 5.8) {
+          if (age < 2.6) lift = (age - 1.7) / 0.9
+          else if (age < 4.3) lift = 1
+          else lift = 1 - (age - 4.3) / 1.5
+          lift = Math.max(0, Math.min(1, lift))
+        }
+      }
+      const grow = 1 + lift * 2.6
+      const dw = w * grow
+      const dh = h * grow
+      const awayX = pin.x - CX
+      const awayY = pin.y - CY
+      const away = Math.hypot(awayX, awayY) || 1
+      const dx = fx - (dw - w) / 2 + (awayX / away) * lift * 86
+      const dy = fy - (dh - h) / 2 + (awayY / away) * lift * 86
       ctx.save()
       ctx.shadowColor = 'rgba(0, 0, 0, 0.55)'
       ctx.shadowBlur = 8
-      if (flag) {
-        ctx.drawImage(flag, fx, fy, w, h)
-      } else {
-        ctx.fillStyle = '#f3d48a'
-        ctx.fillRect(fx, fy, w, h)
+      if (!flag) {
+        ctx.restore()
+        continue
       }
+      ctx.drawImage(flag, dx, dy, dw, dh)
       ctx.restore()
       ctx.strokeStyle = 'rgba(255, 248, 234, 0.9)'
       ctx.lineWidth = 1.5
-      ctx.strokeRect(fx, fy, w, h)
-      ctx.beginPath()
-      ctx.moveTo(x, y - 6 * scale)
-      ctx.lineTo(x, fy + h)
-      ctx.strokeStyle = '#f3d48a'
-      ctx.lineWidth = 1.5
-      ctx.stroke()
-      if (active) {
-        const label = item.marker.name ?? item.marker.id.toUpperCase()
+      ctx.strokeRect(dx, dy, dw, dh)
+      if (hot && pin.item.marker.id === this.hotId) {
+        const label = pin.item.marker.name ?? pin.item.marker.id.toUpperCase()
         ctx.font = '600 22px Outfit, sans-serif'
         ctx.textAlign = 'center'
         ctx.textBaseline = 'bottom'
         ctx.lineWidth = 5
         ctx.strokeStyle = 'rgba(5, 8, 18, 0.9)'
-        ctx.strokeText(label, x, fy - 4)
+        ctx.strokeText(label, fx + w / 2, fy - 4)
         ctx.fillStyle = '#fff8ea'
-        ctx.fillText(label, x, fy - 4)
+        ctx.fillText(label, fx + w / 2, fy - 4)
       }
     }
   }
@@ -317,31 +584,121 @@ export class EarthView {
     if (!day) return
     const night = this.night
     const out = this.pixels.data
-    const boost = 1 + this.backup * 0.45
+    const locked = this.citiesHold > 0.5
     for (let i = 0; i < this.samples.length; i += 1) {
       const sample = this.samples[i]
+      const ny = Math.sin(sample.lat)
+      const nx = Math.cos(sample.lat) * Math.sin(sample.lon0)
+      const dist = RADIUS * Math.hypot(nx, ny)
+      const mix = locked ? 1 : Math.max(0, Math.min(1, (this.blastRadius - dist) / 42))
       const lon = sample.lon0 + this.spin
       const color = texel(day, lon, sample)
-      let r = color[0] * sample.light
-      let g = color[1] * sample.light
-      let b = color[2] * sample.light
-      if (night && sample.shade > 0) {
+      let r = color[0] * sample.light * 0.62
+      let g = color[1] * sample.light * 0.68
+      let b = color[2] * sample.light * 0.86
+      if (night && mix < 0.04) {
         const glow = texel(night, lon, sample)
-        const k = sample.shade * (glow[0] / 255) * 1.25
-        r += k * 255
-        g += k * 214
-        b += k * 130
+        const city = glow[0] / 255
+        if (sample.shade > 0) {
+          const k = sample.shade * city * 1.7
+          r += k * 255
+          g += k * 200
+          b += k * 90
+        }
+        if (city > 0.28) {
+          const spark = (city - 0.28) * 0.9
+          r += spark * 255
+          g += spark * 176
+          b += spark * 70
+        }
       }
-      r += sample.edge * 28
-      g += sample.edge * 78
-      b += sample.edge * 150
+      if (night && mix >= 0.04) {
+        const lit = texel(night, lon, sample)
+        const warmth = Math.max(0, lit[0] - lit[2])
+        const lift = 0.92 + Math.min(0.28, sample.light * 0.2)
+        const nr = Math.min(255, lit[0] + warmth * 1.25) * lift
+        const ng = Math.min(255, lit[1] + warmth * 0.4) * lift
+        const nb = lit[2] * lift
+        r = r * (1 - mix) + nr * mix
+        g = g * (1 - mix) + ng * mix
+        b = b * (1 - mix) + nb * mix
+      }
+      r += sample.edge * 28 * (1 - mix * 0.45)
+      g += sample.edge * 78 * (1 - mix * 0.45)
+      b += sample.edge * 150 * (1 - mix * 0.25)
       const o = sample.offset
-      out[o] = clamp(r * boost)
-      out[o + 1] = clamp(g * boost)
-      out[o + 2] = clamp(b * (1 + this.backup * 0.2))
+      out[o] = clamp(r)
+      out[o + 1] = clamp(g)
+      out[o + 2] = clamp(b)
       out[o + 3] = 255
     }
     this.bctx.putImageData(this.pixels, 0, 0)
+  }
+
+  private nightLevel(): number {
+    if (this.citiesHold > 0.5) return 1
+    return Math.max(0, Math.min(1, (this.blastRadius - 150) / RADIUS))
+  }
+
+  private drawMilestone(): void {
+    if (this.sceneKind !== 'celebrate' || !this.scene || this.scene.count < 10) return
+    const age = this.sceneAge
+    if (age < 1.5 || age > 6.4) return
+    let alpha = 1
+    if (age < 2.1) alpha = (age - 1.5) / 0.6
+    else if (age > 5.6) alpha = 1 - (age - 5.6) / 0.8
+    const ctx = this.ctx
+    ctx.save()
+    ctx.globalAlpha = Math.max(0, alpha)
+    ctx.font = '560 340px Outfit, sans-serif'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillStyle = '#f7f4ec'
+    ctx.fillText(String(this.scene.count), CX, 700)
+    ctx.restore()
+  }
+
+  private drawReturnStreaks(): void {
+    if (this.sceneKind !== 'backup') return
+    const age = this.sceneAge - 2.7
+    if (age < 0 || age > 2.2) return
+    const ctx = this.ctx
+    const pins = this.markers.flatMap((marker) => {
+      const place = countryScreen(marker.lat, marker.lon, this.spin)
+      if (place.z <= 0.08) return []
+      if (Math.hypot(place.x - CX, place.y - CY) < 156) return []
+      return [place]
+    })
+    pins.forEach((pin, index) => {
+      const travel = (age - (index % 6) * 0.08) / 1.15
+      if (travel <= 0 || travel >= 1) return
+      const x = pin.x + (CX - pin.x) * travel
+      const y = pin.y + (CY - pin.y) * travel
+      const tail = Math.max(0, travel - 0.16)
+      ctx.strokeStyle = `rgba(232, 240, 255, ${0.8 * (1 - travel)})`
+      ctx.lineWidth = 1.5
+      ctx.beginPath()
+      ctx.moveTo(pin.x + (CX - pin.x) * tail, pin.y + (CY - pin.y) * tail)
+      ctx.lineTo(x, y)
+      ctx.stroke()
+      ctx.fillStyle = 'rgba(255,255,255,0.95)'
+      ctx.beginPath()
+      ctx.arc(x, y, 2.4, 0, Math.PI * 2)
+      ctx.fill()
+    })
+  }
+
+  private drawNightBloom(): void {
+    if (this.nightLevel() < 0.72) return
+    const ctx = this.ctx
+    const bloom = ctx.createRadialGradient(CX, CY, RADIUS * 0.9, CX, CY, RADIUS * 1.22)
+    bloom.addColorStop(0, 'rgba(150, 190, 255, 0)')
+    bloom.addColorStop(0.62, 'rgba(190, 214, 255, 0.28)')
+    bloom.addColorStop(1, 'rgba(190, 214, 255, 0)')
+    ctx.fillStyle = bloom
+    ctx.beginPath()
+    ctx.arc(CX, CY, RADIUS * 1.22, 0, Math.PI * 2)
+    ctx.fill()
   }
 
   private buildSamples(): void {
@@ -419,20 +776,6 @@ export class EarthView {
     this.night = ctx.getImageData(0, 0, TEX_W, TEX_H)
   }
 
-  private drawOrbit(): void {
-    const ctx = this.ctx
-    ctx.beginPath()
-    ctx.ellipse(CX, CY + 8, RADIUS * 1.16, RADIUS * 0.34, -0.42, 0, Math.PI * 2)
-    ctx.strokeStyle = `rgba(120, 196, 255, ${0.34 + this.backup * 0.3})`
-    ctx.lineWidth = 1.4
-    ctx.stroke()
-    ctx.beginPath()
-    ctx.ellipse(CX, CY + 8, RADIUS * 1.24, RADIUS * 0.38, -0.42, Math.PI * 0.85, Math.PI * 1.72)
-    ctx.strokeStyle = 'rgba(243, 212, 138, 0.7)'
-    ctx.lineWidth = 1.6
-    ctx.stroke()
-  }
-
   private grade(image: ImageData): void {
     const data = image.data
     for (let i = 0; i < data.length; i += 4) {
@@ -444,6 +787,28 @@ export class EarthView {
       data[i + 2] = clamp((b - 128) * 1.08 + 148)
     }
   }
+}
+
+interface FlagBox {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+/** The flag is centered on the country, so it travels with that point as the Earth turns. */
+export function layoutFlags(pins: { x: number; y: number; w: number; h: number }[]): FlagBox[] {
+  return pins.map((pin) => ({
+    x: pin.x - pin.w / 2,
+    y: pin.y - pin.h / 2,
+    w: pin.w,
+    h: pin.h,
+  }))
+}
+
+export function countryScreen(lat: number, lon: number, spin: number): { x: number; y: number; z: number } {
+  const point = project(lat, lon, spin)
+  return { x: CX + point.x * RADIUS, y: CY - point.y * RADIUS, z: point.z }
 }
 
 function project(lat: number, lon: number, spin: number): { x: number; y: number; z: number } {

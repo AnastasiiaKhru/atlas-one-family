@@ -93,7 +93,7 @@ export const ROLE_LABEL: Record<Role, string> = {
   supporter: 'Supporter',
 }
 
-const DEMO_COUNTRIES = ['ca', 'us', 'gb', 'de', 'fr', 'it', 'br', 'mx', 'tr', 'jp', 'kr', 'ph', 'id', 'in', 'au']
+const DEMO_COUNTRIES = ['ca', 'us', 'gb', 'de', 'fr', 'it', 'br', 'mx', 'tr', 'jp', 'kr', 'ph', 'id', 'au']
 
 export function emptyState(): AtlasState {
   return {
@@ -150,6 +150,13 @@ export function hasDemo(state: AtlasState): boolean {
     state.supporters.some((item) => item.demo) ||
     state.feed.some((item) => item.demo)
   )
+}
+
+export function mapLine(count: number, target: number): string {
+  const left = Math.max(0, target - count)
+  if (left === 0) return 'The goal is complete'
+  if (left === 1) return '1 more country to reach our goal'
+  return `${left} more countries to reach our goal`
 }
 
 export function rankedSupporters(list: Supporter[]): Supporter[] {
@@ -311,7 +318,7 @@ export function readSnapshot(value: unknown): { seq: number; state: AtlasState; 
 }
 
 export function countryChoices(): { id: string; name: string }[] {
-  return [...COUNTRIES].sort((a, b) => a.name.localeCompare(b.name))
+  return COUNTRIES.map((country) => ({ id: country.id, name: country.name }))
 }
 
 function pushMilestone(state: AtlasState, effects: AtlasEffect[]): void {
