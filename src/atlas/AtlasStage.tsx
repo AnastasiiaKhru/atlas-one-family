@@ -95,7 +95,7 @@ export function AtlasStage({ model, soundRoute, showSafeZones }: { model: AtlasM
           <strong>{count}</strong>
         </div>
         <ul className="atlas-countries">
-          {[...model.state.countries].reverse().slice(0, 7).map((item) => (
+          {[...model.state.countries].reverse().slice(0, 6).map((item) => (
             <li key={item.id}>
               <Flag id={item.id} />
               <span>{countryName(item.id)}</span>
@@ -167,8 +167,6 @@ export function AtlasStage({ model, soundRoute, showSafeZones }: { model: AtlasM
         )}
       </aside>
 
-      <WebcamFrame />
-
       <div className="atlas-cta">
         <svg className="atlas-cta-bubble" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M5 6.5A3.5 3.5 0 0 1 8.5 3h7A3.5 3.5 0 0 1 19 6.5v5A3.5 3.5 0 0 1 15.5 15H12l-3.2 3.2c-.6.6-1.8.2-1.8-.7V15H8.5A3.5 3.5 0 0 1 5 11.5v-5Z" />
@@ -217,68 +215,12 @@ export function AtlasStage({ model, soundRoute, showSafeZones }: { model: AtlasM
       )}
 
       {showSafeZones && (
-        <>
-          <div className="atlas-safe top">TikTok header</div>
-          <div className="atlas-safe bottom">TikTok chat</div>
-        </>
+        <div className="atlas-safe-guides" aria-hidden="true">
+          <div className="atlas-safe-top" />
+          <div className="atlas-safe-bottom" />
+          <div className="atlas-safe-right" />
+        </div>
       )}
-    </div>
-  )
-}
-
-function WebcamFrame() {
-  const videoRef = useRef<HTMLVideoElement>(null)
-  const [live, setLive] = useState(false)
-
-  useEffect(() => {
-    let stream: MediaStream | null = null
-    let closed = false
-    const stop = () => {
-      stream?.getTracks().forEach((track) => track.stop())
-      stream = null
-      if (videoRef.current) videoRef.current.srcObject = null
-      if (!closed) setLive(false)
-    }
-    const start = () => {
-      if (!navigator.mediaDevices?.getUserMedia) return
-      navigator.mediaDevices
-        .getUserMedia({ video: { facingMode: 'user', width: 720, height: 720 }, audio: false })
-        .then((next) => {
-          if (closed) {
-            next.getTracks().forEach((track) => track.stop())
-            return
-          }
-          stop()
-          stream = next
-          const video = videoRef.current
-          if (!video) return
-          video.srcObject = next
-          void video.play().then(() => setLive(true)).catch(() => setLive(false))
-        })
-        .catch(() => setLive(false))
-    }
-    const onWindow = (event: Event) => {
-      const detail = (event as CustomEvent<boolean>).detail
-      if (detail) start()
-      else stop()
-    }
-    const channel = new BroadcastChannel('atlas-camera')
-    channel.onmessage = (event) => {
-      if (event.data?.on) start()
-      else stop()
-    }
-    window.addEventListener('atlas-camera', onWindow)
-    return () => {
-      closed = true
-      window.removeEventListener('atlas-camera', onWindow)
-      channel.close()
-      stop()
-    }
-  }, [])
-
-  return (
-    <div className="atlas-cam" aria-label="Live camera">
-      <video ref={videoRef} className={live ? 'on' : ''} muted playsInline />
     </div>
   )
 }

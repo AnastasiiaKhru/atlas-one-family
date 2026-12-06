@@ -21,12 +21,6 @@ export function AdminPanel({ model, safeZones, onSafeZones }: { model: AtlasMode
   const run = useRef(0)
 
   const send = model.send
-  const setCamera = (on: boolean) => {
-    window.dispatchEvent(new CustomEvent('atlas-camera', { detail: on }))
-    const channel = new BroadcastChannel('atlas-camera')
-    channel.postMessage({ on })
-    channel.close()
-  }
 
   const testAll = () => {
     if (testing) return
@@ -201,14 +195,6 @@ export function AdminPanel({ model, safeZones, onSafeZones }: { model: AtlasMode
         <button type="button" onClick={() => openCaptureWindow()}>
           Open capture window
         </button>
-        <div className="atlas-row">
-          <button type="button" onClick={() => setCamera(true)}>
-            Start camera
-          </button>
-          <button type="button" onClick={() => setCamera(false)}>
-            Stop camera
-          </button>
-        </div>
       </section>
     </aside>
   )

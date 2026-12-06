@@ -1,8 +1,9 @@
 const STAGE_W = 1080
 const STAGE_H = 1920
+/** Full Earth, rim included, centered under the title. */
 const CX = 540
-const CY = 1040
-const RADIUS = 450
+const CY = 914
+const RADIUS = 490
 const MAP = 760
 const TEX_W = 2048
 const TEX_H = 1024
@@ -43,6 +44,91 @@ interface SkyStar {
   color: string
 }
 
+interface Constellation {
+  stars: readonly (readonly [number, number])[]
+  links: readonly (readonly [number, number])[]
+}
+
+interface SkySign {
+  index: number
+  x: number
+  y: number
+  scale: number
+  rot: number
+  born: number
+  /** 1 is the normal pace. Smaller finishes the figure sooner. */
+  pace: number
+}
+
+/** Open sky only. The title, welcome line, cards, comment button, and creed stay clear. */
+const SKY_ROOMS = [
+  { x0: 24, y0: 14, x1: 1056, y1: 86, min: 36, max: 56 },
+  { x0: 16, y0: 96, x1: 168, y1: 250, min: 30, max: 46 },
+  { x0: 912, y0: 96, x1: 1064, y1: 250, min: 30, max: 46 },
+  { x0: 12, y0: 276, x1: 150, y1: 412, min: 30, max: 48 },
+  { x0: 930, y0: 276, x1: 1068, y1: 412, min: 30, max: 48 },
+  { x0: 28, y0: 1664, x1: 1052, y1: 1892, min: 44, max: 110 },
+] as const
+
+const SKY_BLOCKS = [
+  { x: 150, y: 92, w: 780, h: 176 },
+  { x: 150, y: 268, w: 780, h: 148 },
+  { x: 0, y: 416, w: 296, h: 620 },
+  { x: 784, y: 416, w: 296, h: 590 },
+  { x: 80, y: 1344, w: 800, h: 168 },
+  { x: 0, y: 1484, w: 1080, h: 168 },
+] as const
+
+/** Ten stick figures. Coordinates are centered, y grows upward. */
+const SIGNS: readonly Constellation[] = [
+  {
+    stars: [[-0.55, 0.72], [0.5, 0.78], [-0.32, 0.08], [0, 0.02], [0.32, -0.04], [-0.62, -0.78], [0.48, -0.7]],
+    links: [[0, 2], [1, 4], [2, 3], [3, 4], [2, 5], [4, 6]],
+  },
+  {
+    stars: [[-0.9, 0.28], [-0.45, -0.4], [0, 0.46], [0.45, -0.34], [0.95, 0.3]],
+    links: [[0, 1], [1, 2], [2, 3], [3, 4]],
+  },
+  {
+    stars: [[-1, 0.12], [-0.62, -0.08], [-0.22, -0.14], [0.16, 0.16], [0.62, 0.4], [0.8, -0.14], [0.22, -0.24]],
+    links: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 3]],
+  },
+  {
+    stars: [[0, 0.86], [0, -0.82], [-0.44, 0.06], [0.5, -0.04]],
+    links: [[0, 1], [2, 3]],
+  },
+  {
+    stars: [[0.06, 0.92], [0.02, 0.46], [0, 0], [-0.88, 0.1], [0.9, -0.04], [0.02, -0.88]],
+    links: [[0, 1], [1, 2], [2, 3], [2, 4], [2, 5]],
+  },
+  {
+    stars: [[-0.12, 0.88], [-0.52, 0.52], [-0.74, 0.12], [-0.42, -0.28], [0.08, -0.52], [0.52, -0.26], [0.8, 0.14], [0.58, 0.58]],
+    links: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7]],
+  },
+  {
+    stars: [[-0.9, -0.16], [-0.6, 0.18], [-0.3, 0.4], [0, 0.5], [0.3, 0.4], [0.6, 0.18], [0.9, -0.16]],
+    links: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6]],
+  },
+  {
+    stars: [[0.12, 0.9], [-0.18, 0.55], [-0.42, 0.14], [-0.14, -0.2], [0.24, -0.04], [0.56, -0.36], [0.96, -0.1], [0.7, -0.74]],
+    links: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 5]],
+  },
+  {
+    stars: [[-0.42, 0.44], [0.44, 0.5], [0.52, -0.38], [-0.34, -0.44], [0.9, -0.74]],
+    links: [[0, 1], [1, 2], [2, 3], [3, 0], [2, 4]],
+  },
+  {
+    stars: [[-0.58, 0.86], [-0.88, 0.46], [-0.28, 0.46], [-0.58, 0.04], [-0.8, -0.76], [-0.34, -0.76], [0.48, 0.8], [0.16, 0.4], [0.78, 0.42], [0.48, -0.02], [0.22, -0.78], [0.74, -0.74]],
+    links: [[0, 3], [1, 2], [3, 4], [3, 5], [6, 9], [7, 8], [9, 10], [9, 11]],
+  },
+]
+
+/** Time between one star lighting and the next. */
+const SIGN_STEP = 700
+const SIGN_STAR = 480
+const SIGN_HOLD = 1700
+const SIGN_OUT = 2400
+
 export class EarthView {
   private readonly ctx: CanvasRenderingContext2D
   private readonly samples: Sample[] = []
@@ -66,6 +152,8 @@ export class EarthView {
   private packet: { id: string; name: string; label: string; t: number } | null = null
   private sparks: Spark[] = []
   private starClock = 0
+  private sign: SkySign | null = null
+  private signLast = -1
   private scene: { kind: 'backup' | 'celebrate'; t0: number; count: number } | null = null
   private sceneAge = -1
   private sceneKind: '' | 'backup' | 'celebrate' = ''
@@ -92,7 +180,7 @@ export class EarthView {
     this.bctx = bctx
     this.pixels = bctx.createImageData(MAP, MAP)
     const skyNow = performance.now()
-    this.stars = Array.from({ length: 78 }, () => {
+    this.stars = Array.from({ length: 108 }, () => {
       const star = this.makeStar(skyNow)
       star.born = skyNow - Math.random() * star.life
       return star
@@ -309,38 +397,18 @@ export class EarthView {
   }
 
   private inSky(x: number, y: number): boolean {
-    if (x < 16 || x > STAGE_W - 16 || y < 500 || y > 1472) return false
-    if (Math.hypot(x - CX, y - CY) < RADIUS + 18) return false
-    if (y > 1194 && y < 1304 && x > 210 && x < 870) return false
-    if (y > 1368 && x > 80 && x < STAGE_W - 80) return false
+    if (x < 6 || x > STAGE_W - 6 || y < 6 || y > STAGE_H - 6) return false
+    if (Math.hypot(x - CX, y - CY) < RADIUS + 16) return false
     return true
   }
 
   private skyPoint(): { x: number; y: number } {
-    const pockets = [
-      [18, 150, 520, 760],
-      [910, 1062, 520, 760],
-      [18, 130, 980, 1340],
-      [950, 1062, 980, 1340],
-      [160, 920, 500, 640],
-    ]
-    for (let attempt = 0; attempt < 40; attempt += 1) {
-      let x: number
-      let y: number
-      if (Math.random() < 0.34) {
-        const pocket = pockets[Math.floor(Math.random() * pockets.length)]
-        x = pocket[0] + Math.random() * (pocket[1] - pocket[0])
-        y = pocket[2] + Math.random() * (pocket[3] - pocket[2])
-      } else {
-        const angle = Math.random() * Math.PI * 2
-        const reach = Math.random()
-        const dist = RADIUS + 32 + reach * reach * 230
-        x = CX + Math.cos(angle) * dist
-        y = CY + Math.sin(angle) * dist
-      }
+    for (let attempt = 0; attempt < 48; attempt += 1) {
+      const x = 8 + Math.random() * (STAGE_W - 16)
+      const y = 8 + Math.random() * (STAGE_H - 16)
       if (this.inSky(x, y)) return { x, y }
     }
-    return { x: 36 + Math.random() * 80, y: 540 + Math.random() * 120 }
+    return { x: STAGE_W - 40, y: 48 + Math.random() * 120 }
   }
 
   private makeStar(now: number): SkyStar {
@@ -402,7 +470,7 @@ export class EarthView {
       if (age < fade) env = age / fade
       else if (age > star.life - fade) env = Math.max(0, (star.life - age) / fade)
       env = env * env * (3 - 2 * env)
-      const wave = this.reduced ? 0.7 : 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * star.twinkle + star.phase))
+      const wave = this.reduced ? 0.7 : Math.max(0, Math.sin(t * star.twinkle + star.phase))
       const alpha = env * wave
       if (alpha < 0.04) continue
       ctx.fillStyle = `rgba(${star.color}, ${alpha})`
@@ -410,6 +478,107 @@ export class EarthView {
       ctx.arc(star.x, star.y, star.size, 0, Math.PI * 2)
       ctx.fill()
     }
+    this.drawConstellation(now)
+  }
+
+  private pickSign(): number {
+    if (SIGNS.length < 2) return 0
+    let index = Math.floor(Math.random() * SIGNS.length)
+    if (index === this.signLast) index = (index + 1 + Math.floor(Math.random() * (SIGNS.length - 1))) % SIGNS.length
+    this.signLast = index
+    return index
+  }
+
+  private skyBlocked(x: number, y: number): boolean {
+    return SKY_BLOCKS.some((block) => x >= block.x && x <= block.x + block.w && y >= block.y && y <= block.y + block.h)
+  }
+
+  private placeSign(now: number): SkySign {
+    const index = this.pickSign()
+    const sign = SIGNS[index]
+    const pace = 0.5 + Math.random() * 1.25
+    for (let attempt = 0; attempt < 64; attempt += 1) {
+      const room = SKY_ROOMS[Math.floor(Math.random() * SKY_ROOMS.length)]
+      const scale = room.min + Math.random() * (room.max - room.min)
+      const rot = (Math.random() - 0.5) * 0.7
+      const spot = {
+        x: room.x0 + Math.random() * (room.x1 - room.x0),
+        y: room.y0 + Math.random() * (room.y1 - room.y0),
+      }
+      const cos = Math.cos(rot)
+      const sin = Math.sin(rot)
+      const clear = sign.stars.every(([px, py]) => {
+        const x = spot.x + (px * cos - py * sin) * scale
+        const y = spot.y - (px * sin + py * cos) * scale
+        return this.inSky(x, y) && !this.skyBlocked(x, y)
+      })
+      if (clear) return { index, x: spot.x, y: spot.y, scale, rot, born: now, pace }
+    }
+    return { index, x: 540, y: 1760, scale: 52, rot: 0, born: now, pace }
+  }
+
+  private signLife(count: number, pace: number): number {
+    return (count * SIGN_STEP + SIGN_STAR + SIGN_HOLD + SIGN_OUT) * pace
+  }
+
+  private starGlow(index: number, age: number, pace: number): number {
+    const start = index * SIGN_STEP * pace
+    if (age < start) return 0
+    const t = Math.min(1, (age - start) / (SIGN_STAR * pace))
+    return t * t * (3 - 2 * t)
+  }
+
+  private drawConstellation(now: number): void {
+    if (!this.sign) this.sign = this.placeSign(now)
+    let sign = SIGNS[this.sign.index]
+    let age = now - this.sign.born
+    const pace = this.sign.pace
+    if (age >= this.signLife(sign.stars.length, pace)) {
+      this.sign = this.placeSign(now)
+      sign = SIGNS[this.sign.index]
+      age = 0
+    }
+    const speed = this.sign.pace
+    const built = (sign.stars.length * SIGN_STEP + SIGN_STAR) * speed
+    let group = 1
+    if (age > built + SIGN_HOLD * speed) {
+      const t = Math.min(1, (age - built - SIGN_HOLD * speed) / (SIGN_OUT * speed))
+      const fade = t * t * (3 - 2 * t)
+      group = 1 - fade
+    }
+    if (group < 0.03) return
+    const { x: cx, y: cy, scale, rot } = this.sign
+    const cos = Math.cos(rot)
+    const sin = Math.sin(rot)
+    const points = sign.stars.map(([px, py]) => ({
+      x: cx + (px * cos - py * sin) * scale,
+      y: cy - (px * sin + py * cos) * scale,
+    }))
+    const glow = sign.stars.map((_, i) => this.starGlow(i, age, speed) * group)
+    const ctx = this.ctx
+    ctx.save()
+    ctx.lineWidth = 0.75 + scale / 80
+    ctx.lineCap = 'round'
+    for (const [a, b] of sign.links) {
+      const from = points[a]
+      const to = points[b]
+      const alpha = Math.min(glow[a] ?? 0, glow[b] ?? 0)
+      if (!from || !to || alpha < 0.03) continue
+      ctx.strokeStyle = `rgba(232, 214, 176, ${alpha * 0.55})`
+      ctx.beginPath()
+      ctx.moveTo(from.x, from.y)
+      ctx.lineTo(to.x, to.y)
+      ctx.stroke()
+    }
+    points.forEach((point, i) => {
+      const alpha = glow[i] ?? 0
+      if (alpha < 0.03) return
+      ctx.fillStyle = `rgba(244, 247, 252, ${alpha * 0.95})`
+      ctx.beginPath()
+      ctx.arc(point.x, point.y, 1.15 + scale / 70, 0, Math.PI * 2)
+      ctx.fill()
+    })
+    ctx.restore()
   }
 
   private drawWave(): void {
@@ -494,12 +663,10 @@ export class EarthView {
       .sort((a, b) => b.place.z - a.place.z)
       .map((item) => {
         const scale = 0.84 + item.place.z * 0.16
-        return { item, x: item.place.x, y: item.place.y, scale, w: 18 * scale, h: 12 * scale }
+        return { item, x: item.place.x, y: item.place.y, scale, w: 36 * scale, h: 24 * scale }
       })
     const laid = layoutFlags(drafted)
-    const pins = drafted
-      .map((pin, index) => ({ ...pin, flag: laid[index] ?? null }))
-      .filter((pin) => Math.hypot(pin.x - CX, pin.y - CY) >= 156)
+    const pins = drafted.map((pin, index) => ({ ...pin, flag: laid[index] ?? null }))
     for (const pin of pins) {
       const active = hot && pin.item.marker.id === this.hotId
       if (active && this.effectsOn) {
@@ -666,7 +833,6 @@ export class EarthView {
     const pins = this.markers.flatMap((marker) => {
       const place = countryScreen(marker.lat, marker.lon, this.spin)
       if (place.z <= 0.08) return []
-      if (Math.hypot(place.x - CX, place.y - CY) < 156) return []
       return [place]
     })
     pins.forEach((pin, index) => {

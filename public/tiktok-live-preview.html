@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ATLAS on TikTok LIVE</title>
+    <style>
+      html, body {
+        margin: 0;
+        min-height: 100%;
+        background: #111114;
+        color: #fff;
+        font-family: Arial, Helvetica, sans-serif;
+      }
+      body {
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 12px;
+      }
+      .phone {
+        width: 360px;
+        height: 640px;
+        position: relative;
+        overflow: hidden;
+        border-radius: 36px;
+        box-shadow: 0 0 0 10px #1c1c1f, 0 24px 60px rgba(0, 0, 0, 0.55);
+        background: #070b16;
+        flex: none;
+      }
+      .phone iframe {
+        position: absolute;
+        inset: 0;
+        width: 360px;
+        height: 640px;
+        border: 0;
+      }
+      .ui {
+        position: absolute;
+        inset: 0;
+        z-index: 2;
+        pointer-events: none;
+      }
+      .top {
+        position: absolute;
+        top: 18px;
+        left: 12px;
+        right: 12px;
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+      }
+      .host {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 3px 10px 3px 3px;
+        border-radius: 999px;
+        background: rgba(0, 0, 0, 0.35);
+      }
+      .avatar {
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        background:
+          radial-gradient(circle at 35% 30%, #f1d9a5, #8a6a32 42%, #1a2744 70%);
+        box-shadow: 0 0 0 2px #fe2c55;
+      }
+      .host b { display: block; font-size: 13px; line-height: 1.1; }
+      .host span { display: block; font-size: 11px; opacity: 0.85; }
+      .follow {
+        margin-left: 6px;
+        background: #fe2c55;
+        color: #fff;
+        border-radius: 6px;
+        font-size: 12px;
+        font-weight: 700;
+        padding: 5px 8px;
+      }
+      .watch {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .count {
+        background: rgba(0, 0, 0, 0.35);
+        border-radius: 999px;
+        padding: 4px 8px;
+        font-size: 12px;
+        font-weight: 700;
+      }
+      .x {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        background: rgba(0, 0, 0, 0.35);
+        display: grid;
+        place-items: center;
+        font-size: 16px;
+      }
+      .rail {
+        position: absolute;
+        right: 10px;
+        bottom: 168px;
+        display: grid;
+        gap: 14px;
+        justify-items: center;
+      }
+      .rail div { text-align: center; font-size: 11px; font-weight: 700; text-shadow: 0 1px 4px #000; }
+      .rail i {
+        width: 42px;
+        height: 42px;
+        display: grid;
+        place-items: center;
+        font-style: normal;
+        font-size: 24px;
+        filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.65));
+      }
+      .chat {
+        position: absolute;
+        left: 12px;
+        right: 78px;
+        bottom: 62px;
+        display: grid;
+        gap: 6px;
+      }
+      .chat p {
+        margin: 0;
+        font-size: 13px;
+        line-height: 1.25;
+        text-shadow: 0 1px 3px #000;
+      }
+      .chat b { font-weight: 700; margin-right: 4px; }
+      .bar {
+        position: absolute;
+        left: 10px;
+        right: 10px;
+        bottom: 14px;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      .bar span {
+        flex: 1;
+        height: 36px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.16);
+        display: flex;
+        align-items: center;
+        padding: 0 14px;
+        font-size: 13px;
+        color: rgba(255, 255, 255, 0.85);
+      }
+      .bar em {
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.16);
+        display: grid;
+        place-items: center;
+        font-style: normal;
+        font-size: 18px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="phone" id="phone">
+      <iframe src="/atlas" title="ATLAS stream"></iframe>
+      <div class="ui" aria-hidden="true">
+        <div class="top">
+          <div class="host">
+            <div class="avatar"></div>
+            <div>
+              <b>ATLAS</b>
+              <span>128 likes</span>
+            </div>
+            <div class="follow">Follow</div>
+          </div>
+          <div class="watch">
+            <div class="count">1,248</div>
+            <div class="x">×</div>
+          </div>
+        </div>
+        <div class="rail">
+          <div><i>♥</i>1,248</div>
+          <div><i>💬</i>86</div>
+          <div><i>↗</i>Share</div>
+          <div><i>🎁</i>Gift</div>
+        </div>
+        <div class="chat">
+          <p><b>mia</b>Australia here</p>
+          <p><b>yuki</b>Japan supporting</p>
+          <p><b>rafael</b>Brazil in the house</p>
+          <p><b>emma</b>UK team ready</p>
+          <p><b>nova</b>comment your country</p>
+        </div>
+        <div class="bar">
+          <span>Add comment...</span>
+          <em>☺</em>
+          <em>🎁</em>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>
