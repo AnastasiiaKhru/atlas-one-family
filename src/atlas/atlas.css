@@ -88,6 +88,8 @@ html.capture-lock #root {
   inset: 0;
   overflow: hidden;
   color: #f6f2e8;
+  text-rendering: geometricPrecision;
+  -webkit-font-smoothing: auto;
 }
 
 .atlas-sky {
@@ -124,7 +126,7 @@ html.capture-lock #root {
   line-height: 0.92;
   letter-spacing: 0.34em;
   color: #f7f5f0;
-  text-shadow: 0 0 22px rgba(241, 217, 165, 0.35);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.85);
 }
 .atlas-brand h1::before {
   content: "✦";
@@ -176,7 +178,8 @@ html.capture-lock #root {
   font-size: 112px;
   line-height: 1.05;
   color: #f1d9a5;
-  text-shadow: 0 0 18px rgba(241, 217, 165, 0.45), 0 2px 12px rgba(0, 0, 0, 0.8);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.85);
+  -webkit-text-stroke: 0.6px rgba(74, 48, 12, 0.45);
 }
 .atlas-note em {
   font-style: normal;
@@ -189,15 +192,15 @@ html.capture-lock #root {
   position: absolute;
   z-index: 4;
   top: calc(var(--safe-top) + 286px);
-  width: 270px;
+  width: 340px;
   overflow: hidden;
-  padding: 12px 14px 8px;
+  padding: 14px 14px 16px;
   border-radius: 22px;
   border: 1px solid rgba(214, 183, 119, 0.32);
-  background: rgba(5, 11, 27, 0.22);
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.16);
-  backdrop-filter: blur(6px);
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+  background: rgba(5, 11, 27, 0.94);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
+  text-shadow: none;
+  font-weight: 600;
 }
 
 .atlas-left { left: 8px; border-radius: 16px 46px 46px 16px; }
@@ -335,9 +338,8 @@ html.capture-lock #root {
   pointer-events: none;
   border-radius: 999px;
   border: 1px solid rgba(214, 183, 119, 0.55);
-  background: rgba(5, 14, 32, 0.62);
-  box-shadow: 0 0 24px rgba(60, 140, 220, 0.25), inset 0 0 0 1px rgba(255, 255, 255, 0.04);
-  backdrop-filter: blur(14px);
+  background: rgba(5, 14, 32, 0.92);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.04);
 }
 .atlas-cta strong {
   display: block;
@@ -351,10 +353,10 @@ html.capture-lock #root {
 .atlas-cta span {
   display: block;
   margin-top: 2px;
-  font-size: 20px;
-  letter-spacing: 0.18em;
+  font-size: 22px;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #d6b777;
+  color: #f3d48a;
 }
 .atlas-cta-bubble,
 .atlas-cta-arrow {
@@ -438,8 +440,9 @@ html.capture-lock #root {
   color: #f3d48a;
 }
 .atlas-panel-head span {
-  letter-spacing: 0.02em;
   font-size: 16px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
 }
 
 .atlas-panel-head strong,
@@ -487,8 +490,8 @@ html.capture-lock #root {
 .atlas-supporters em {
   flex: none;
   font-style: normal;
-  font-size: 15px;
-  letter-spacing: 0.08em;
+  font-size: 17px;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: #f3d48a;
 }
@@ -506,15 +509,27 @@ html.capture-lock #root {
 .atlas-supporters li {
   display: grid;
   grid-template-columns: 40px minmax(0, 1fr) auto;
-  grid-template-areas: "flag name role" "flag note note";
+  grid-template-areas: "flag name role" "flag note role";
   column-gap: 8px;
-  row-gap: 1px;
+  row-gap: 0;
+  align-items: center;
 }
 .atlas-supporters .atlas-flag { grid-area: flag; align-self: center; }
 .atlas-supporters div { display: contents; min-width: 0; }
 .atlas-supporters b { grid-area: name; }
 .atlas-supporters span { grid-area: note; white-space: normal; text-overflow: unset; overflow: visible; }
-.atlas-supporters em { grid-area: role; align-self: center; font-size: 12px; letter-spacing: 0.02em; line-height: 1.15; text-align: right; }
+.atlas-supporters em {
+  grid-area: role;
+  align-self: center;
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: 0;
+  line-height: 1.1;
+  text-align: right;
+  text-transform: none;
+  white-space: nowrap;
+  color: #f3d48a;
+}
 .atlas-arrivals b { font-size: 16px; line-height: 1.15; }
 .atlas-arrivals span,
 .atlas-arrivals time { font-size: 13px; line-height: 1.15; }
@@ -533,8 +548,18 @@ html.capture-lock #root {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.atlas-arrivals time { margin-left: auto; color: #f3d48a; font-size: 18px; }
-.atlas-supporters span { white-space: normal; text-overflow: unset; overflow: visible; }
+.atlas-arrivals b { font-size: 26px; line-height: 1.1; }
+.atlas-arrivals time {
+  margin-left: auto;
+  flex: none;
+  color: #f3d48a;
+  font-size: 18px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.atlas-supporters b { font-size: 26px; line-height: 1.1; }
+.atlas-arrivals span,
+.atlas-supporters span { font-size: 18px; }
 
 .atlas-empty { color: rgba(244, 241, 232, 0.55); }
 
@@ -559,9 +584,11 @@ html.capture-lock #root {
   gap: 8px;
 }
 .atlas-mission-kicker span {
-  font-size: 14px;
-  letter-spacing: 0.16em;
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
+  white-space: nowrap;
   color: #d6b777;
 }
 .atlas-mission-kicker svg {
@@ -587,7 +614,8 @@ html.capture-lock #root {
 }
 .atlas-mission h2 b {
   grid-row: 1 / span 2;
-  font-size: 76px;
+  font-family: Cinzel, serif;
+  font-size: 58px;
   font-weight: 560;
   letter-spacing: -0.045em;
   line-height: 0.82;
@@ -595,32 +623,35 @@ html.capture-lock #root {
 }
 .atlas-mission h2 span {
   align-self: end;
-  font-size: 14px;
-  font-weight: 560;
-  letter-spacing: 0.16em;
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   color: #d6b777;
 }
 .atlas-mission h2 em {
   font-style: normal;
-  font-size: 22px;
-  font-weight: 500;
-  letter-spacing: -0.02em;
+  font-size: 28px;
+  font-weight: 650;
+  letter-spacing: 0;
   color: #f4efe4;
 }
 .atlas-mission .atlas-mission-count {
-  margin: 16px 0 0;
-  font-size: 19px;
-  letter-spacing: 0.01em;
+  margin: 12px 0 0;
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: 0;
+  line-height: 1.15;
+  white-space: nowrap;
   text-transform: none;
-  color: #c5ccd8;
+  color: #ffffff;
 }
 .atlas-mission-count b {
   font-family: Outfit, sans-serif;
-  font-size: 19px;
+  font-size: 22px;
   font-weight: 650;
   letter-spacing: 0;
-  color: #f7f5f0;
+  color: #ffffff;
 }
 .atlas-mission .atlas-bar { margin-top: 12px; height: 4px; background: rgba(255, 255, 255, 0.14); }
 .atlas-mission .atlas-bar span {
@@ -629,12 +660,14 @@ html.capture-lock #root {
   animation: none;
 }
 .atlas-mission .atlas-now {
-  margin: 10px 0 0;
-  font-size: 20px;
-  letter-spacing: 0.01em;
-  line-height: 1.3;
+  margin: 8px 0 0;
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: 0;
+  line-height: 1.15;
+  white-space: nowrap;
   text-transform: none;
-  color: #9aa3b2;
+  color: #ffffff;
 }
 .atlas-bar {
   height: 7px;
@@ -686,11 +719,12 @@ html.capture-lock #root {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 22px;
-  letter-spacing: 0.1em;
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: #f1d9a5;
-  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.9);
 }
 .atlas-creed svg {
   width: 18px;

@@ -74,10 +74,10 @@ test('welcome stores the typed message and does not invent a rank', () => {
 })
 
 test('the map line changes as countries arrive', () => {
-  assert.equal(mapLine(0, 50), '50 more countries to reach our goal')
-  assert.equal(mapLine(2, 50), '48 more countries to reach our goal')
-  assert.equal(mapLine(49, 50), '1 more country to reach our goal')
-  assert.equal(mapLine(50, 50), 'The goal is complete')
+  assert.equal(mapLine(0, 50), '50 countries to go')
+  assert.equal(mapLine(2, 50), '48 countries to go')
+  assert.equal(mapLine(49, 50), '1 country to go')
+  assert.equal(mapLine(50, 50), 'Goal complete')
 })
 
 test('supporters are ordered by role, not by a gift total', () => {

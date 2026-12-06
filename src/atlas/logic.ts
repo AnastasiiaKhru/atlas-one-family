@@ -154,9 +154,9 @@ export function hasDemo(state: AtlasState): boolean {
 
 export function mapLine(count: number, target: number): string {
   const left = Math.max(0, target - count)
-  if (left === 0) return 'The goal is complete'
-  if (left === 1) return '1 more country to reach our goal'
-  return `${left} more countries to reach our goal`
+  if (left === 0) return 'Goal complete'
+  if (left === 1) return '1 country to go'
+  return `${left} countries to go`
 }
 
 export function rankedSupporters(list: Supporter[]): Supporter[] {

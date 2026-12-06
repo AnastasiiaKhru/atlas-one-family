@@ -73,8 +73,8 @@ const SKY_ROOMS = [
 const SKY_BLOCKS = [
   { x: 150, y: 92, w: 780, h: 176 },
   { x: 150, y: 268, w: 780, h: 148 },
-  { x: 0, y: 416, w: 296, h: 620 },
-  { x: 784, y: 416, w: 296, h: 590 },
+  { x: 0, y: 416, w: 360, h: 620 },
+  { x: 720, y: 416, w: 360, h: 590 },
   { x: 80, y: 1344, w: 800, h: 168 },
   { x: 0, y: 1484, w: 1080, h: 168 },
 ] as const
@@ -167,10 +167,12 @@ export class EarthView {
   private alive = true
 
   constructor(canvas: HTMLCanvasElement) {
-    canvas.width = STAGE_W
-    canvas.height = STAGE_H
+    const dpr = Math.min(2, window.devicePixelRatio || 1)
+    canvas.width = Math.round(STAGE_W * dpr)
+    canvas.height = Math.round(STAGE_H * dpr)
     const ctx = canvas.getContext('2d', { alpha: true })
     if (!ctx) throw new Error('Canvas is unavailable')
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     this.ctx = ctx
     this.buffer = document.createElement('canvas')
     this.buffer.width = MAP
@@ -334,6 +336,8 @@ export class EarthView {
 
   private draw(now: number): void {
     const ctx = this.ctx
+    const dpr = Math.min(2, window.devicePixelRatio || 1)
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     ctx.clearRect(0, 0, STAGE_W, STAGE_H)
     this.drawStars(now)
 
