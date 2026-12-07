@@ -1,8 +1,10 @@
 import type { AttackStyle } from '../game/attacks/style.ts'
 import { styles } from '../game/attacks/style.ts'
 
-export const DESIGN_WIDTH = 1080
+export const DESIGN_WIDTH = 1700
 export const DESIGN_HEIGHT = 1920
+/** Capture paints the same layout at the highest practical pixel size. */
+export const CAPTURE_SCALE = 4
 
 export const TOP_SAFE_ZONE = 260
 export const GAMEPLAY_START = 260
@@ -33,16 +35,22 @@ export function renderResolution(): number {
 let fittedCapture = ''
 
 export function fitCaptureWindow(): void {
-  if (typeof window === 'undefined' || !isCaptureMode() || !window.opener) return
-  if (Math.abs(window.innerWidth - DESIGN_WIDTH) <= 1 && Math.abs(window.innerHeight - DESIGN_HEIGHT) <= 1) return
-  const extraX = Math.max(0, window.outerWidth - window.innerWidth)
-  const extraY = Math.max(0, window.outerHeight - window.innerHeight)
-  const width = DESIGN_WIDTH + extraX
-  const height = DESIGN_HEIGHT + extraY
-  const key = `${width}x${height}`
-  if (fittedCapture === key) return
-  fittedCapture = key
-  window.resizeTo(width, height)
+  if (typeof window === 'undefined' || !isCaptureMode()) return
+  const targetW = DESIGN_WIDTH * CAPTURE_SCALE
+  const targetH = DESIGN_HEIGHT * CAPTURE_SCALE
+  if (Math.abs(window.innerWidth - targetW) > 2 || Math.abs(window.innerHeight - targetH) > 2) {
+    const extraX = Math.max(0, window.outerWidth - window.innerWidth)
+    const extraY = Math.max(0, window.outerHeight - window.innerHeight)
+    const width = targetW + extraX
+    const height = targetH + extraY
+    const key = `${width}x${height}`
+    if (fittedCapture !== key) {
+      fittedCapture = key
+      window.resizeTo(width, height)
+    }
+  }
+  const sharp = window.innerWidth >= targetW - 4 && window.innerHeight >= targetH - 4
+  document.documentElement.classList.toggle('capture-sharp', sharp)
 }
 
 export const FOREGROUND_SCALE = 1.15
@@ -108,7 +116,7 @@ export function openCaptureWindow(): void {
   captureWindow = window.open(
     '/atlas?capture=1',
     'atlasCapture',
-    `popup=yes,width=${DESIGN_WIDTH},height=${DESIGN_HEIGHT},left=0,top=0,resizable=yes`,
+    `popup=yes,width=${DESIGN_WIDTH * CAPTURE_SCALE},height=${DESIGN_HEIGHT * CAPTURE_SCALE},left=0,top=0,resizable=yes`,
   )
   captureWindow?.focus()
 }

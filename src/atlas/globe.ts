@@ -1,9 +1,11 @@
-const STAGE_W = 1080
+import { CAPTURE_SCALE, isCaptureMode } from '../broadcast/stage.ts'
+
+const STAGE_W = 1700
 const STAGE_H = 1920
 /** Full Earth, rim included, centered under the title. */
-const CX = 540
+const CX = 850
 const CY = 914
-const RADIUS = 490
+const RADIUS = 717
 const MAP = 760
 const TEX_W = 2048
 const TEX_H = 1024
@@ -28,6 +30,27 @@ interface Spark {
   angle: number
   distance: number
   life: number
+}
+
+interface Ember {
+  x: number
+  y: number
+  vx: number
+  vy: number
+  life: number
+  span: number
+  pull: number
+  color: string
+}
+
+interface Shell {
+  x: number
+  y: number
+  vx: number
+  vy: number
+  life: number
+  color: string
+  shape: 'bloom' | 'willow' | 'ring' | 'palm'
 }
 
 interface SkyStar {
@@ -70,13 +93,24 @@ const SKY_ROOMS = [
   { x0: 28, y0: 1664, x1: 1052, y1: 1892, min: 44, max: 110 },
 ] as const
 
+const SHELL_COLORS = ['243, 212, 138', '255, 112, 162', '176, 132, 255', '112, 206, 255', '98, 224, 164', '255, 146, 92', '255, 248, 234'] as const
+const SHELL_SHAPES = ['bloom', 'ring'] as const
+/** Open sky beside the Earth. The title, cards, and creed are left out. */
+const SKY_POCKETS = [
+  { x0: 36, y0: 28, x1: 168, y1: 168 },
+  { x0: 1532, y0: 28, x1: 1664, y1: 168 },
+  { x0: 36, y0: 332, x1: 380, y1: 408 },
+  { x0: 1320, y0: 332, x1: 1664, y1: 408 },
+  { x0: 36, y0: 1124, x1: 220, y1: 1456 },
+  { x0: 1480, y0: 1124, x1: 1664, y1: 1456 },
+] as const
+
 const SKY_BLOCKS = [
-  { x: 150, y: 92, w: 780, h: 176 },
-  { x: 150, y: 268, w: 780, h: 148 },
-  { x: 0, y: 416, w: 360, h: 620 },
-  { x: 720, y: 416, w: 360, h: 590 },
-  { x: 80, y: 1344, w: 800, h: 168 },
-  { x: 0, y: 1484, w: 1080, h: 168 },
+  { x: 290, y: 0, w: 1120, h: 180 },
+  { x: 290, y: 168, w: 1120, h: 160 },
+  { x: 0, y: 416, w: 470, h: 820 },
+  { x: 1230, y: 416, w: 470, h: 820 },
+  { x: 0, y: 1484, w: 1700, h: 168 },
 ] as const
 
 /** Ten stick figures. Coordinates are centered, y grows upward. */
@@ -131,6 +165,8 @@ const SIGN_OUT = 2400
 
 export class EarthView {
   private readonly ctx: CanvasRenderingContext2D
+  private readonly paint: number
+  private readonly mapSize: number
   private readonly samples: Sample[] = []
   private readonly buffer: HTMLCanvasElement
   private readonly bctx: CanvasRenderingContext2D
@@ -150,7 +186,12 @@ export class EarthView {
   private wave = -1
   private party = 0
   private packet: { id: string; name: string; label: string; t: number } | null = null
+  private arrival: { id: string; name: string; t: number } | null = null
   private sparks: Spark[] = []
+  private shells: Shell[] = []
+  private embers: Ember[] = []
+  private nextShell = 0
+  private shellSlot = 0
   private starClock = 0
   private sign: SkySign | null = null
   private signLast = -1
@@ -159,7 +200,11 @@ export class EarthView {
   private sceneKind: '' | 'backup' | 'celebrate' = ''
   private turnRate = 2.4
   private spinBudget = 0
+  /** Radians left in the celebration turn. -1 means it has not started. */
+  private lapLeft = -1
+  private lapEndAge = -1
   private blastRadius = 0
+  private backupAngle = -1
   private citiesHold = 0
   private effectsOn = true
   private reduced = false
@@ -167,20 +212,24 @@ export class EarthView {
   private alive = true
 
   constructor(canvas: HTMLCanvasElement) {
-    const dpr = Math.min(2, window.devicePixelRatio || 1)
-    canvas.width = Math.round(STAGE_W * dpr)
-    canvas.height = Math.round(STAGE_H * dpr)
+    const dpr = window.devicePixelRatio || 1
+    const paint = isCaptureMode() ? CAPTURE_SCALE : Math.max(2, dpr)
+    const mapSize = isCaptureMode() ? 2048 : MAP
+    this.paint = paint
+    this.mapSize = mapSize
+    canvas.width = Math.round(STAGE_W * paint)
+    canvas.height = Math.round(STAGE_H * paint)
     const ctx = canvas.getContext('2d', { alpha: true })
     if (!ctx) throw new Error('Canvas is unavailable')
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    ctx.setTransform(paint, 0, 0, paint, 0, 0)
     this.ctx = ctx
     this.buffer = document.createElement('canvas')
-    this.buffer.width = MAP
-    this.buffer.height = MAP
+    this.buffer.width = mapSize
+    this.buffer.height = mapSize
     const bctx = this.buffer.getContext('2d', { willReadFrequently: true })
     if (!bctx) throw new Error('Canvas is unavailable')
     this.bctx = bctx
-    this.pixels = bctx.createImageData(MAP, MAP)
+    this.pixels = bctx.createImageData(mapSize, mapSize)
     const skyNow = performance.now()
     this.stars = Array.from({ length: 108 }, () => {
       const star = this.makeStar(skyNow)
@@ -216,13 +265,19 @@ export class EarthView {
       this.wave = -1
       this.party = 0
       this.packet = null
+      this.arrival = null
       this.sparks = []
+      this.shells = []
+      this.embers = []
       this.scene = null
       this.sceneAge = -1
       this.sceneKind = ''
       this.blastRadius = 0
+      this.backupAngle = -1
       this.citiesHold = 0
       this.spinBudget = 0
+      this.lapLeft = -1
+      this.lapEndAge = -1
     }
   }
 
@@ -236,9 +291,15 @@ export class EarthView {
     this.hotUntil = performance.now() + 4200
   }
 
+  greet(id: string, name: string): void {
+    if (!this.effectsOn) return
+    this.arrival = { id, name, t: 0 }
+  }
+
   pulseBackup(): void {
     if (!this.effectsOn) return
     this.wave = -1
+    this.backupAngle = 0
     this.scene = { kind: 'backup', t0: performance.now(), count: 0 }
   }
 
@@ -251,15 +312,37 @@ export class EarthView {
     if (!this.effectsOn) return
     this.party = 1
     this.sparks = []
+    this.shells = []
+    this.embers = []
+    this.nextShell = 0
     this.scene = { kind: 'celebrate', t0: performance.now(), count }
-    if (!this.reduced) this.spinBudget = 4.4
+    this.spinBudget = 0
+    this.lapLeft = -1
+    this.lapEndAge = -1
   }
 
   private frame = (now: number): void => {
     if (!this.running) return
     const dt = Math.min(0.05, (now - this.last) / 1000)
     this.last = now
-    if (this.spinBudget > 0) {
+    if (this.sceneKind === 'celebrate' && !this.reduced && this.sceneAge >= 0.4 && this.lapLeft < 0) {
+      this.lapLeft = Math.PI * 2
+    }
+    if (this.lapLeft > 0) {
+      const step = Math.min(this.lapLeft, dt * 1.35)
+      this.spin -= step
+      this.lapLeft -= step
+      if (this.lapLeft <= 0) {
+        this.lapLeft = 0
+        this.lapEndAge = this.sceneAge
+        const newest = this.markers[0]
+        if (newest) {
+          this.target = (newest.lon * Math.PI) / 180
+          this.turnRate = 2.2
+          this.holdUntil = 0
+        }
+      }
+    } else if (this.spinBudget > 0) {
       const pace = 1.05 + Math.min(1.5, this.spinBudget * 0.28)
       const step = Math.min(this.spinBudget, dt * pace)
       this.spin -= step
@@ -293,41 +376,28 @@ export class EarthView {
       this.packet.t += dt / 1.65
       if (this.packet.t > 1.45) this.packet = null
     }
+    if (this.arrival) {
+      this.arrival.t += dt / 4.4
+      if (this.arrival.t > 1.12) this.arrival = null
+    }
     for (const spark of this.sparks) {
       spark.life -= dt * 0.34
       spark.distance += dt * 28
     }
     this.sparks = this.sparks.filter((spark) => spark.life > 0)
+    this.stepFireworks(dt, now)
     if (this.scene) {
       this.sceneAge = (now - this.scene.t0) / 1000
       this.sceneKind = this.scene.kind
       const age = this.sceneAge
-      const full = RADIUS + 70
       if (this.scene.kind === 'backup') {
-        if (age < 0.4) this.blastRadius = 0
-        else if (age < 2.6) {
-          const travel = (age - 0.4) / 2.2
-          const eased = 1 - (1 - travel) ** 3
-          this.blastRadius = 130 + eased * (full - 130)
-        } else if (age < 4.8) this.blastRadius = full
-        else if (age < 6.8) {
-          const travel = (age - 4.8) / 2
-          this.blastRadius = full * (1 - travel * travel)
-        } else this.blastRadius = 0
-      } else if (this.scene.count >= 50 && age > 5) {
-        const travel = Math.min(1, (age - 5) / 1.8)
-        const eased = 1 - (1 - travel) ** 3
-        this.blastRadius = 130 + eased * (full - 130)
+        this.backupAngle = Math.min(1, age / 4.8) * Math.PI * 2
       }
       if (age > 7.15) {
-        const lockNight = this.scene.kind === 'celebrate' && this.scene.count >= 50
         this.scene = null
         this.sceneAge = -1
         this.sceneKind = ''
-        if (lockNight) {
-          this.citiesHold = 1
-          this.blastRadius = full
-        } else if (this.citiesHold < 0.5) this.blastRadius = 0
+        this.backupAngle = -1
       }
     }
     this.draw(now)
@@ -336,8 +406,8 @@ export class EarthView {
 
   private draw(now: number): void {
     const ctx = this.ctx
-    const dpr = Math.min(2, window.devicePixelRatio || 1)
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    const paint = this.paint
+    ctx.setTransform(paint, 0, 0, paint, 0, 0)
     ctx.clearRect(0, 0, STAGE_W, STAGE_H)
     this.drawStars(now)
 
@@ -360,7 +430,6 @@ export class EarthView {
     ctx.arc(CX, CY, RADIUS * 1.08, 0, Math.PI * 2)
     ctx.fill()
 
-    this.drawMilestone()
     this.shadeSphere()
     ctx.save()
     ctx.beginPath()
@@ -387,9 +456,12 @@ export class EarthView {
     ctx.lineWidth = 1
     ctx.stroke()
 
+    this.drawCelebrateRing()
+    this.drawBackup()
     this.drawWave()
+    this.drawFireworks()
+    this.drawArrival()
     this.drawLinks(now)
-    this.drawReturnStreaks()
     this.drawNightBloom()
     this.drawPacket()
     for (const spark of this.sparks) {
@@ -601,6 +673,58 @@ export class EarthView {
     ctx.stroke()
   }
 
+  private drawArrival(): void {
+    const arrival = this.arrival
+    if (!arrival) return
+    const marker = this.markers.find((item) => item.id === arrival.id)
+    if (!marker) return
+    const place = countryScreen(marker.lat, marker.lon, this.spin)
+    const facing = place.z > 0.12
+    const travel = facing ? Math.max(0, Math.min(1, (arrival.t - 0.08) / 0.38)) : Math.min(0.12, arrival.t * 2)
+    const fade = arrival.t > 0.92 ? Math.max(0, 1 - (arrival.t - 0.92) / 0.2) : 1
+    const sx = CX
+    const sy = 392
+    const tx = facing ? place.x : CX
+    const ty = facing ? place.y : sy + 64
+    const bend = (sx + tx) / 2
+    const lift = Math.min(sy, ty) - 70
+    const ctx = this.ctx
+    const steps = 32
+    const drawn = Math.max(1, Math.round(travel * steps))
+    const pointAt = (u: number) => {
+      const a = 1 - u
+      return {
+        x: a * a * sx + 2 * a * u * bend + u * u * tx,
+        y: a * a * sy + 2 * a * u * lift + u * u * ty,
+      }
+    }
+    ctx.save()
+    ctx.lineCap = 'round'
+    ctx.strokeStyle = `rgba(243, 212, 138, ${0.9 * fade})`
+    ctx.lineWidth = 1.35
+    ctx.beginPath()
+    for (let i = 0; i <= drawn; i += 1) {
+      const spot = pointAt(i / steps)
+      if (i === 0) ctx.moveTo(spot.x, spot.y)
+      else ctx.lineTo(spot.x, spot.y)
+    }
+    ctx.stroke()
+    const head = pointAt(drawn / steps)
+    ctx.fillStyle = `rgba(255, 248, 234, ${0.95 * fade})`
+    ctx.beginPath()
+    ctx.arc(head.x, head.y, 2.2, 0, Math.PI * 2)
+    ctx.fill()
+    if (facing && travel > 0.9) {
+      const bloom = Math.min(1, (arrival.t - 0.42) / 0.34)
+      ctx.beginPath()
+      ctx.arc(tx, ty, 10 + bloom * 40, 0, Math.PI * 2)
+      ctx.strokeStyle = `rgba(243, 212, 138, ${Math.max(0, 0.5 * (1 - bloom) * fade)})`
+      ctx.lineWidth = 1.5
+      ctx.stroke()
+    }
+    ctx.restore()
+  }
+
   private drawPacket(): void {
     const packet = this.packet
     if (!packet) return
@@ -634,14 +758,14 @@ export class EarthView {
       ctx.fill()
       ctx.stroke()
       ctx.shadowBlur = 0
-      ctx.font = '600 13px Outfit, sans-serif'
+      ctx.font = '400 13px Segoe UI, Arial, sans-serif'
       ctx.fillStyle = '#fff8ea'
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
       ctx.fillText(packet.label.toUpperCase(), x, y)
     }
     if (packet.t > 0.84) {
-      ctx.font = '600 22px Outfit, sans-serif'
+      ctx.font = '400 22px Segoe UI, Arial, sans-serif'
       ctx.textAlign = 'center'
       ctx.textBaseline = 'bottom'
       ctx.lineWidth = 5
@@ -667,7 +791,7 @@ export class EarthView {
       .sort((a, b) => b.place.z - a.place.z)
       .map((item) => {
         const scale = 0.84 + item.place.z * 0.16
-        return { item, x: item.place.x, y: item.place.y, scale, w: 36 * scale, h: 24 * scale }
+        return { item, x: item.place.x, y: item.place.y, scale, w: 48 * scale, h: 32 * scale }
       })
     const laid = layoutFlags(drafted)
     const pins = drafted.map((pin, index) => ({ ...pin, flag: laid[index] ?? null }))
@@ -685,7 +809,7 @@ export class EarthView {
       const struck = waveRadius > 0 && Math.abs(fromCore - waveRadius) < 42
       const bright = pin.item.marker.id === freshId || struck || this.party > 0.2
       ctx.beginPath()
-      ctx.arc(pin.x, pin.y, (bright ? 3.2 : 2.4) * pin.scale, 0, Math.PI * 2)
+      ctx.arc(pin.x, pin.y, (bright ? 4.3 : 3.2) * pin.scale, 0, Math.PI * 2)
       ctx.fillStyle = '#fff8ea'
       ctx.fill()
       ctx.lineWidth = 1.5
@@ -699,21 +823,19 @@ export class EarthView {
       let lift = 0
       if (this.sceneKind === 'celebrate') {
         const age = this.sceneAge
-        if (age > 1.7 && age < 5.8) {
-          if (age < 2.6) lift = (age - 1.7) / 0.9
-          else if (age < 4.3) lift = 1
-          else lift = 1 - (age - 4.3) / 1.5
-          lift = Math.max(0, Math.min(1, lift))
-        }
+        if (age < 0.4) lift = age / 0.4
+        else if (this.lapEndAge < 0) lift = 1
+        else lift = Math.max(0, 1 - (age - this.lapEndAge) / 0.75)
       }
-      const grow = 1 + lift * 2.6
+      const answer = lift > 0 ? 0 : this.backupNear(pin.x, pin.y)
+      const grow = 1 + lift * 1.8 + answer * 0.45
       const dw = w * grow
       const dh = h * grow
       const awayX = pin.x - CX
       const awayY = pin.y - CY
       const away = Math.hypot(awayX, awayY) || 1
-      const dx = fx - (dw - w) / 2 + (awayX / away) * lift * 86
-      const dy = fy - (dh - h) / 2 + (awayY / away) * lift * 86
+      const dx = fx - (dw - w) / 2 + (awayX / away) * lift * 16
+      const dy = fy - (dh - h) / 2 + (awayY / away) * lift * 16
       ctx.save()
       ctx.shadowColor = 'rgba(0, 0, 0, 0.55)'
       ctx.shadowBlur = 8
@@ -726,9 +848,10 @@ export class EarthView {
       ctx.strokeStyle = 'rgba(255, 248, 234, 0.9)'
       ctx.lineWidth = 1.5
       ctx.strokeRect(dx, dy, dw, dh)
-      if (hot && pin.item.marker.id === this.hotId) {
+      const greeting = this.arrival && pin.item.marker.id === this.arrival.id
+      if (!greeting && hot && pin.item.marker.id === this.hotId) {
         const label = pin.item.marker.name ?? pin.item.marker.id.toUpperCase()
-        ctx.font = '600 22px Outfit, sans-serif'
+        ctx.font = '400 22px Segoe UI, Arial, sans-serif'
         ctx.textAlign = 'center'
         ctx.textBaseline = 'bottom'
         ctx.lineWidth = 5
@@ -811,51 +934,178 @@ export class EarthView {
     return Math.max(0, Math.min(1, (this.blastRadius - 150) / RADIUS))
   }
 
-  private drawMilestone(): void {
-    if (this.sceneKind !== 'celebrate' || !this.scene || this.scene.count < 10) return
-    const age = this.sceneAge
-    if (age < 1.5 || age > 6.4) return
-    let alpha = 1
-    if (age < 2.1) alpha = (age - 1.5) / 0.6
-    else if (age > 5.6) alpha = 1 - (age - 5.6) / 0.8
+  private drawBackup(): void {
+    if (this.sceneKind !== 'backup' || this.backupAngle < 0) return
     const ctx = this.ctx
+    const angle = this.backupAngle
     ctx.save()
-    ctx.globalAlpha = Math.max(0, alpha)
-    ctx.font = '560 340px Outfit, sans-serif'
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.fillStyle = '#f7f4ec'
-    ctx.fillText(String(this.scene.count), CX, 700)
+    ctx.strokeStyle = 'rgba(243, 212, 138, 0.9)'
+    ctx.lineWidth = 2
+    ctx.lineCap = 'round'
+    ctx.beginPath()
+    ctx.arc(CX, CY, RADIUS + 28, angle - 0.42, angle)
+    ctx.stroke()
+    const x = CX + Math.cos(angle) * (RADIUS + 28)
+    const y = CY + Math.sin(angle) * (RADIUS + 28)
+    ctx.fillStyle = 'rgba(255, 248, 234, 0.95)'
+    ctx.beginPath()
+    ctx.arc(x, y, 3, 0, Math.PI * 2)
+    ctx.fill()
     ctx.restore()
   }
 
-  private drawReturnStreaks(): void {
-    if (this.sceneKind !== 'backup') return
-    const age = this.sceneAge - 2.7
-    if (age < 0 || age > 2.2) return
+  private backupNear(x: number, y: number): number {
+    if (this.sceneKind !== 'backup' || this.backupAngle < 0) return 0
+    let delta = Math.atan2(y - CY, x - CX) - this.backupAngle
+    while (delta > Math.PI) delta -= Math.PI * 2
+    while (delta < -Math.PI) delta += Math.PI * 2
+    const distance = Math.abs(delta)
+    if (distance > 0.5) return 0
+    return 1 - distance / 0.5
+  }
+
+  private drawCelebrateRing(): void {
+    if (this.sceneKind !== 'celebrate') return
+    const age = this.sceneAge
+    let alpha = 0
+    if (age < 0.4) alpha = age / 0.4
+    else if (this.lapEndAge < 0) alpha = 1
+    else alpha = Math.max(0, 1 - (age - this.lapEndAge) / 0.75)
+    if (alpha <= 0) return
     const ctx = this.ctx
-    const pins = this.markers.flatMap((marker) => {
-      const place = countryScreen(marker.lat, marker.lon, this.spin)
-      if (place.z <= 0.08) return []
-      return [place]
+    ctx.save()
+    ctx.lineCap = 'round'
+    ctx.strokeStyle = `rgba(243, 212, 138, ${0.28 * alpha})`
+    ctx.lineWidth = 1.25
+    ctx.beginPath()
+    ctx.arc(CX, CY, RADIUS + 22, 0, Math.PI * 2)
+    ctx.stroke()
+    const lead = -this.spin
+    ctx.strokeStyle = `rgba(255, 248, 234, ${0.92 * alpha})`
+    ctx.lineWidth = 2.25
+    ctx.beginPath()
+    ctx.arc(CX, CY, RADIUS + 22, lead - 0.55, lead)
+    ctx.stroke()
+    ctx.restore()
+  }
+
+  private stepFireworks(dt: number, now: number): void {
+    const celebrating = this.sceneKind === 'celebrate' && !this.reduced && this.lapLeft > 0
+    if (celebrating && now >= this.nextShell && this.shells.length < 3) {
+      this.launchShell()
+      this.nextShell = now + 900
+    }
+    for (const shell of this.shells) {
+      shell.life -= dt
+      shell.x += shell.vx * dt
+      shell.y += shell.vy * dt
+      shell.vy += 22 * dt
+      if (shell.life <= 0) this.burstShell(shell)
+    }
+    this.shells = this.shells.filter((shell) => shell.life > 0)
+    for (const ember of this.embers) {
+      ember.life -= dt
+      ember.x += ember.vx * dt
+      ember.y += ember.vy * dt
+      ember.vy += ember.pull * dt
+    }
+    this.embers = this.embers.filter((ember) => ember.life > 0).slice(-480)
+  }
+
+  private launchShell(): void {
+    const spot = this.shellPoint()
+    if (!spot) return
+    const rise = 0.36 + Math.random() * 0.18
+    const dx = spot.x - CX
+    const dy = spot.y - CY
+    const len = Math.hypot(dx, dy) || 1
+    const travel = 42
+    this.shells.push({
+      x: spot.x - (dx / len) * travel,
+      y: spot.y - (dy / len) * travel,
+      vx: (dx / len) * (travel / rise),
+      vy: (dy / len) * (travel / rise),
+      life: rise,
+      color: SHELL_COLORS[this.shellSlot % SHELL_COLORS.length],
+      shape: SHELL_SHAPES[this.shellSlot % SHELL_SHAPES.length],
     })
-    pins.forEach((pin, index) => {
-      const travel = (age - (index % 6) * 0.08) / 1.15
-      if (travel <= 0 || travel >= 1) return
-      const x = pin.x + (CX - pin.x) * travel
-      const y = pin.y + (CY - pin.y) * travel
-      const tail = Math.max(0, travel - 0.16)
-      ctx.strokeStyle = `rgba(232, 240, 255, ${0.8 * (1 - travel)})`
-      ctx.lineWidth = 1.5
+    this.shellSlot += 1
+  }
+
+  private shellPoint(): { x: number; y: number } | null {
+    for (let attempt = 0; attempt < SKY_POCKETS.length; attempt += 1) {
+      const pocket = SKY_POCKETS[(this.shellSlot + attempt) % SKY_POCKETS.length]
+      const x = pocket.x0 + Math.random() * (pocket.x1 - pocket.x0)
+      const y = pocket.y0 + Math.random() * (pocket.y1 - pocket.y0)
+      if (Math.hypot(x - CX, y - CY) < RADIUS + 36) continue
+      return { x, y }
+    }
+    return null
+  }
+
+  private burstShell(shell: Shell): void {
+    const push = (angle: number, speed: number, life: number, pull: number) => {
+      this.embers.push({
+        x: shell.x,
+        y: shell.y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        life,
+        span: life,
+        pull,
+        color: shell.color,
+      })
+    }
+    if (shell.shape === 'ring') {
+      const count = 24
+      for (let i = 0; i < count; i += 1) push((i / count) * Math.PI * 2, 78, 0.85, 6)
+      return
+    }
+    if (shell.shape === 'willow') {
+      const count = 16
+      for (let i = 0; i < count; i += 1) push(Math.random() * Math.PI * 2, 48 + Math.random() * 56, 1.45, 110)
+      return
+    }
+    if (shell.shape === 'palm') {
+      const arms = 7
+      for (let arm = 0; arm < arms; arm += 1) {
+        const angle = (arm / arms) * Math.PI * 2 + 0.2
+        for (let step = 1; step <= 5; step += 1) push(angle, 24 * step, 1.15, 36)
+      }
+      return
+    }
+    const count = 28
+    for (let i = 0; i < count; i += 1) push((i / count) * Math.PI * 2, 34 + Math.random() * 52, 0.95, 18)
+  }
+
+  private drawFireworks(): void {
+    if (this.shells.length === 0 && this.embers.length === 0) return
+    const ctx = this.ctx
+    ctx.save()
+    ctx.lineCap = 'round'
+    for (const shell of this.shells) {
+      ctx.strokeStyle = `rgba(${shell.color}, 0.7)`
+      ctx.lineWidth = 1.2
       ctx.beginPath()
-      ctx.moveTo(pin.x + (CX - pin.x) * tail, pin.y + (CY - pin.y) * tail)
-      ctx.lineTo(x, y)
+      ctx.moveTo(shell.x, shell.y)
+      ctx.lineTo(shell.x - shell.vx * 0.05, shell.y - shell.vy * 0.05)
       ctx.stroke()
-      ctx.fillStyle = 'rgba(255,255,255,0.95)'
+    }
+    for (const ember of this.embers) {
+      if (Math.hypot(ember.x - CX, ember.y - CY) < RADIUS + 4) continue
+      const alpha = Math.max(0, Math.min(1, ember.life / ember.span))
+      ctx.strokeStyle = `rgba(${ember.color}, ${alpha * 0.55})`
+      ctx.lineWidth = 1.6
       ctx.beginPath()
-      ctx.arc(x, y, 2.4, 0, Math.PI * 2)
+      ctx.moveTo(ember.x, ember.y)
+      ctx.lineTo(ember.x - ember.vx * 0.08, ember.y - ember.vy * 0.08)
+      ctx.stroke()
+      ctx.fillStyle = `rgba(${ember.color}, ${alpha})`
+      ctx.beginPath()
+      ctx.arc(ember.x, ember.y, 2.1, 0, Math.PI * 2)
       ctx.fill()
-    })
+    }
+    ctx.restore()
   }
 
   private drawNightBloom(): void {
@@ -872,11 +1122,12 @@ export class EarthView {
   }
 
   private buildSamples(): void {
-    const radius = MAP / 2 - 1
-    for (let y = 0; y < MAP; y += 1) {
-      for (let x = 0; x < MAP; x += 1) {
-        const nx = (x + 0.5 - MAP / 2) / radius
-        const ny = (MAP / 2 - (y + 0.5)) / radius
+    const map = this.mapSize
+    const radius = map / 2 - 1
+    for (let y = 0; y < map; y += 1) {
+      for (let x = 0; x < map; x += 1) {
+        const nx = (x + 0.5 - map / 2) / radius
+        const ny = (map / 2 - (y + 0.5)) / radius
         const dist = nx * nx + ny * ny
         if (dist > 1) continue
         const nz = Math.sqrt(1 - dist)
@@ -887,7 +1138,7 @@ export class EarthView {
         const light = 0.1 + diffuse * 1.05 + rim * 0.08
         const shade = diffuse < 0.55 ? (0.55 - diffuse) * 1.65 : 0
         const edge = (1 - nz) ** 1.7
-        this.samples.push({ offset: (y * MAP + x) * 4, lon0, lat, light, shade, edge })
+        this.samples.push({ offset: (y * map + x) * 4, lon0, lat, light, shade, edge })
       }
     }
   }

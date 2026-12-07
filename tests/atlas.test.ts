@@ -144,7 +144,7 @@ test('each flag stays on its country and turns when the Earth turns', () => {
     const facing = (country.lon * Math.PI) / 180
     const home = countryScreen(country.lat, country.lon, facing)
     const turned = countryScreen(country.lat, country.lon, facing + 0.6)
-    assert.ok(Math.abs(home.x - 540) < 0.01, country.id)
+    assert.ok(Math.abs(home.x - 850) < 0.01, country.id)
     assert.ok(home.z > 0.2, country.id)
     assert.ok(Math.abs(turned.x - home.x) > 20, `${country.id} did not move with the Earth`)
   }

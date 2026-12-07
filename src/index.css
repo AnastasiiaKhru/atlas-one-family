@@ -2249,6 +2249,14 @@ html.capture-lock #root {
   overscroll-behavior: none;
   background: #000;
 }
+html.capture-lock.capture-sharp,
+html.capture-lock.capture-sharp body,
+html.capture-lock.capture-sharp #root {
+  width: 4320px;
+  height: 7680px;
+  min-width: 4320px;
+  min-height: 7680px;
+}
 
 .broadcast-viewport.capture {
   position: fixed;
@@ -2259,6 +2267,10 @@ html.capture-lock #root {
   height: 1920px;
   max-width: none;
   max-height: none;
+  zoom: 1;
+}
+html.capture-sharp .broadcast-viewport.capture {
+  zoom: 4;
 }
 
 .broadcast-viewport.capture .broadcast-stage {

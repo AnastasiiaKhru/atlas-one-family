@@ -56,7 +56,8 @@ export class AtlasAudio {
       return
     }
     if (kind === 'celebrate') {
-      ;[523, 659, 784, 1046].forEach((freq, index) => this.tone(freq, now + index * 0.14, 0.55, 0.045))
+      this.tone(392, now, 0.7, 0.04, 'sine')
+      this.tone(523, now + 0.18, 0.85, 0.03, 'sine')
       return
     }
     if (kind === 'welcome') {

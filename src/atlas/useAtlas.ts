@@ -65,7 +65,7 @@ export function useAtlas(): AtlasModel {
         setState(snapshot.state)
         if (snapshot.effects.length > 0) {
           setEffects(snapshot.effects)
-          setEffectKey(snapshot.seq)
+          setEffectKey((key) => key + 1)
         }
       })
       next.addEventListener('close', () => {

@@ -16,13 +16,15 @@ export function AtlasStage({ model, soundRoute, showSafeZones }: { model: AtlasM
   const audioRef = useRef<AtlasAudio | null>(null)
   const [now, setNow] = useState(() => Date.now())
   const [showFx, setShowFx] = useState(false)
+  const [welcomeCard, setWelcomeCard] = useState<{ id: string; countryId: string } | null>(null)
+  const seenArrival = useRef<string | null>(null)
   const count = useAnimatedNumber(model.state.countries.length)
   const supporters = rankedSupporters(model.state.supporters)
   const celebrate = [...model.effects].reverse().find((effect) => effect.kind === 'celebrate')
-  const backup = model.effects.some((effect) => effect.kind === 'backup')
   const visual = showFx && model.state.effectsEnabled
   const ratio = Math.max(0, Math.min(1, model.state.countries.length / model.state.missionTarget))
   const joined = [...model.effects].reverse().find((effect) => effect.kind === 'checkin' || effect.kind === 'welcome')
+  const welcomeCountry = welcomeCard?.countryId ?? (visual && joined && 'countryId' in joined ? joined.countryId : null)
   const lead = ['ca', 'us', 'gb', 'it', 'es', 'jp', 'de', 'br', 'ua', 'nl']
   const ribbon = [...lead, ...WORLD_FLAGS.filter((code) => !lead.includes(code))]
 
@@ -56,28 +58,53 @@ export function AtlasStage({ model, soundRoute, showSafeZones }: { model: AtlasM
   }, [model.state])
 
   useEffect(() => {
-    if (model.effectKey === 0 || model.effects.length === 0) return
-    const earth = earthRef.current
-    const focus = model.effects.find((effect) => effect.kind === 'checkin' || effect.kind === 'welcome' || effect.kind === 'gift')
-    if (earth && focus && 'countryId' in focus) {
-      const country = COUNTRY_BY_ID.get(focus.countryId)
-      if (country) earth.focus(country.lon)
-      earth.flash(focus.countryId)
+    const arrival = model.state.arrivals[0]
+    if (!arrival) return
+    if (seenArrival.current === null) {
+      seenArrival.current = arrival.id
+      return
     }
-    const sent = model.effects.find((effect) => effect.kind === 'gift')
-    if (sent && sent.kind === 'gift') earth?.deliverGift(sent.countryId, sent.username, sent.label)
-    if (model.effects.some((effect) => effect.kind === 'backup')) earth?.pulseBackup()
-    const party = model.effects.find((effect) => effect.kind === 'celebrate')
-    if (party && party.kind === 'celebrate') earth?.celebrate(party.count)
-    audioRef.current?.play(model.effects, model.state.muted, model.state.effectsEnabled)
+    if (seenArrival.current === arrival.id) return
+    seenArrival.current = arrival.id
+    setWelcomeCard({ id: arrival.id, countryId: arrival.countryId })
+    const timer = window.setTimeout(() => {
+      setWelcomeCard((current) => (current?.id === arrival.id ? null : current))
+    }, 4600)
+    return () => window.clearTimeout(timer)
+  }, [model.state.arrivals])
+
+  useEffect(() => {
+    if (model.effects.length === 0) return
     setShowFx(true)
+    const earth = earthRef.current
+    try {
+      const focus = model.effects.find((effect) => effect.kind === 'checkin' || effect.kind === 'welcome' || effect.kind === 'gift')
+      if (earth && focus && 'countryId' in focus) {
+        const country = COUNTRY_BY_ID.get(focus.countryId)
+        if (country) earth.focus(country.lon)
+        earth.flash(focus.countryId)
+      }
+      const greet = [...model.effects].reverse().find((effect) => effect.kind === 'checkin' || effect.kind === 'welcome')
+      if (earth && greet && 'countryId' in greet) {
+        const country = COUNTRY_BY_ID.get(greet.countryId)
+        if (country) earth.greet(country.id, country.name)
+      }
+      const sent = model.effects.find((effect) => effect.kind === 'gift')
+      if (sent && sent.kind === 'gift') earth?.deliverGift(sent.countryId, sent.username, sent.label)
+      if (model.effects.some((effect) => effect.kind === 'backup')) earth?.pulseBackup()
+      const party = model.effects.find((effect) => effect.kind === 'celebrate')
+      if (party && party.kind === 'celebrate') earth?.celebrate(party.count)
+      audioRef.current?.play(model.effects, model.state.muted, model.state.effectsEnabled)
+    } catch {
+      // A stage effect must not block the card.
+    }
     const hold = model.effects.some((effect) => effect.kind === 'backup' || effect.kind === 'celebrate') ? 7400 : 4800
     const timer = window.setTimeout(() => setShowFx(false), hold)
     return () => window.clearTimeout(timer)
-  }, [model.effectKey])
+  }, [model.effectKey, model.effects])
 
   return (
-    <div className={`atlas-stage${visual && backup ? ' atlas-dim' : ''}${visual && celebrate ? ' atlas-celebrate' : ''}`}>
+    <div className={`atlas-stage${visual && celebrate ? ' atlas-celebrate' : ''}`}>
       <canvas ref={canvasRef} className="atlas-sky" />
       <div className="atlas-shade" />
       <header className="atlas-brand">
@@ -90,10 +117,14 @@ export function AtlasStage({ model, soundRoute, showSafeZones }: { model: AtlasM
         </strong>
       </p>
       <aside className="atlas-panel atlas-left">
-        <div className="atlas-panel-head">
+        <div className="atlas-mission-kicker">
           <span>Countries online</span>
-          <strong>{count}</strong>
         </div>
+        <h2 className="atlas-figure">
+          <b>{count}</b>
+          <span>Countries</span>
+          <em>Online</em>
+        </h2>
         <ul className="atlas-countries">
           {[...model.state.countries].reverse().slice(0, 6).map((item) => (
             <li key={item.id}>
@@ -127,13 +158,8 @@ export function AtlasStage({ model, soundRoute, showSafeZones }: { model: AtlasM
         <div className="atlas-mission">
           <div className="atlas-mission-kicker">
             <span>Our global mission</span>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="12" cy="12" r="7.5" />
-              <circle cx="12" cy="12" r="3" />
-              <path d="M12 2.5v3.2M12 18.3v3.2M2.5 12h3.2M18.3 12h3.2" />
-            </svg>
           </div>
-          <h2>
+          <h2 className="atlas-figure">
             <b>{model.state.missionTarget}</b>
             <span>Countries</span>
             <em>One family</em>
@@ -157,7 +183,7 @@ export function AtlasStage({ model, soundRoute, showSafeZones }: { model: AtlasM
                   <Flag id={item.countryId} />
                   <div>
                     <b>{item.username}</b>
-                    <span>{item.note}</span>
+                    {item.note ? <span>{item.note}</span> : null}
                   </div>
                   <em>{labelFor(item.role)}</em>
                 </li>
@@ -166,19 +192,6 @@ export function AtlasStage({ model, soundRoute, showSafeZones }: { model: AtlasM
           </>
         )}
       </aside>
-
-      <div className="atlas-cta">
-        <svg className="atlas-cta-bubble" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M5 6.5A3.5 3.5 0 0 1 8.5 3h7A3.5 3.5 0 0 1 19 6.5v5A3.5 3.5 0 0 1 15.5 15H12l-3.2 3.2c-.6.6-1.8.2-1.8-.7V15H8.5A3.5 3.5 0 0 1 5 11.5v-5Z" />
-        </svg>
-        <div>
-          <strong>Comment your country</strong>
-          <span>to join our world</span>
-        </div>
-        <svg className="atlas-cta-arrow" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M9 6l6 6-6 6" />
-        </svg>
-      </div>
 
       <footer className="atlas-family" aria-label="Different countries. One community. One family.">
         <div className="atlas-arc">
@@ -204,11 +217,11 @@ export function AtlasStage({ model, soundRoute, showSafeZones }: { model: AtlasM
         </div>
       </footer>
 
-      {visual && joined && 'countryId' in joined && (
-        <div className="atlas-welcome" key={`w-${model.effectKey}`}>
-          <Flag id={joined.countryId} />
+      {welcomeCountry && (
+        <div className="atlas-welcome" key={welcomeCard?.id ?? `w-${model.effectKey}`}>
+          <Flag id={welcomeCountry} />
           <div>
-            <b>{countryName(joined.countryId)} joined ATLAS</b>
+            <b>{countryName(welcomeCountry)} joined ATLAS</b>
             <span>Welcome Home</span>
           </div>
         </div>
