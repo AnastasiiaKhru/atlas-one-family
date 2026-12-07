@@ -1,7 +1,7 @@
 import type { AttackStyle } from '../game/attacks/style.ts'
 import { styles } from '../game/attacks/style.ts'
 
-export const DESIGN_WIDTH = 1700
+export const DESIGN_WIDTH = 1900
 export const DESIGN_HEIGHT = 1920
 /** Capture paints the same layout at the highest practical pixel size. */
 export const CAPTURE_SCALE = 4

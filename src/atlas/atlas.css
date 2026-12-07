@@ -39,7 +39,7 @@ button, input, select { font: inherit; }
 .broadcast-stage {
   position: relative;
   z-index: 1;
-  width: 1700px;
+  width: 1900px;
   height: 1920px;
   overflow: hidden;
   background: #070b16;
@@ -61,7 +61,7 @@ button, input, select { font: inherit; }
   position: fixed;
   top: 0;
   left: 0;
-  width: 1700px;
+  width: 1900px;
   height: 1920px;
   zoom: 1 !important;
 }
@@ -72,7 +72,7 @@ html.capture-sharp .broadcast-viewport.capture {
   position: fixed;
   top: 0;
   left: 0;
-  width: 1700px;
+  width: 1900px;
   height: 1920px;
   zoom: 1 !important;
 }
@@ -80,7 +80,7 @@ html.capture-sharp .broadcast-viewport.capture {
 html.capture-lock,
 html.capture-lock body,
 html.capture-lock #root {
-  width: 1700px;
+  width: 1900px;
   height: 1920px;
   overflow: hidden;
   background: #000;
@@ -88,7 +88,7 @@ html.capture-lock #root {
 html.capture-lock.capture-sharp,
 html.capture-lock.capture-sharp body,
 html.capture-lock.capture-sharp #root {
-  width: 6800px;
+  width: 7600px;
   height: 7680px;
 }
 
@@ -310,7 +310,7 @@ html.capture-lock.capture-sharp #root {
 .atlas-core {
   position: absolute;
   z-index: 5;
-  left: 850px;
+  left: 950px;
   top: 1040px;
   width: 196px;
   height: 196px;
@@ -364,7 +364,7 @@ html.capture-lock.capture-sharp #root {
 .atlas-cam {
   position: absolute;
   z-index: 5;
-  left: 850px;
+  left: 950px;
   top: 1040px;
   width: 280px;
   height: 280px;
@@ -440,7 +440,7 @@ html.capture-lock.capture-sharp #root {
 .atlas-lap-count {
   position: absolute;
   z-index: 6;
-  left: 850px;
+  left: 950px;
   top: 1320px;
   width: 360px;
   transform: translateX(-50%);
