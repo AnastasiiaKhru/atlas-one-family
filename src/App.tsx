@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { AdminPanel } from './atlas/AdminPanel.tsx'
 import { AtlasStage } from './atlas/AtlasStage.tsx'
 import { useAtlas } from './atlas/useAtlas.ts'
-import { CAPTURE_SCALE, DESIGN_WIDTH, broadcastScale, fitCaptureWindow, isCaptureMode } from './broadcast/stage.ts'
+import { broadcastScale, fitCaptureWindow, isCaptureMode } from './broadcast/stage.ts'
 
 function isAdminRoute(): boolean {
   return window.location.pathname.replace(/\/+$/, '').endsWith('/admin')
@@ -19,7 +19,9 @@ function BroadcastFrame({ className, children, native = false }: { className?: s
     const stage = stageRef.current
     if (!stage) return
     const apply = () => {
-      stage.style.zoom = String(native ? 1 : broadcastScale())
+      const fit = native ? 1 : broadcastScale()
+      stage.style.zoom = '1'
+      stage.style.setProperty('--fit', String(fit))
     }
     apply()
     window.addEventListener('resize', apply)
@@ -133,7 +135,7 @@ function Overlay() {
     const root = document.documentElement
     const viewport = document.querySelector('meta[name="viewport"]')
     const previous = viewport?.getAttribute('content') ?? ''
-    viewport?.setAttribute('content', `width=${DESIGN_WIDTH * CAPTURE_SCALE}, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no`)
+    viewport?.setAttribute('content', 'width=device-width, initial-scale=1')
     root.classList.add('capture-lock')
     fitCaptureWindow()
     window.addEventListener('resize', fitCaptureWindow)

@@ -707,18 +707,18 @@ export class EarthView {
       ctx.fill()
       ctx.stroke()
       ctx.shadowBlur = 0
-      ctx.font = '400 13px Segoe UI, Arial, sans-serif'
+      ctx.font = '600 22px Segoe UI, Arial, sans-serif'
       ctx.fillStyle = '#fff8ea'
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
       ctx.fillText(packet.label.toUpperCase(), x, y)
     }
     if (packet.t > 0.84) {
-      ctx.font = '400 22px Segoe UI, Arial, sans-serif'
+      ctx.font = '600 32px Segoe UI, Arial, sans-serif'
       ctx.textAlign = 'center'
       ctx.textBaseline = 'bottom'
-      ctx.lineWidth = 5
-      ctx.strokeStyle = 'rgba(5, 8, 18, 0.9)'
+      ctx.lineWidth = 3
+      ctx.strokeStyle = 'rgba(5, 8, 18, 0.95)'
       ctx.strokeText(packet.name, tx, ty - 22)
       ctx.fillStyle = '#fff8ea'
       ctx.fillText(packet.name, tx, ty - 22)
@@ -740,7 +740,7 @@ export class EarthView {
       .sort((a, b) => b.place.z - a.place.z)
       .map((item) => {
         const scale = 0.84 + item.place.z * 0.16
-        return { item, x: item.place.x, y: item.place.y, scale, w: 48 * scale, h: 32 * scale }
+        return { item, x: item.place.x, y: item.place.y, scale, w: 60 * scale, h: 40 * scale }
       })
     const laid = layoutFlags(drafted)
     const pins = drafted.map((pin, index) => ({ ...pin, flag: laid[index] ?? null }))
@@ -807,11 +807,11 @@ export class EarthView {
       const greeting = this.arrival && pin.item.marker.id === this.arrival.id
       if (!greeting && hot && pin.item.marker.id === this.hotId) {
         const label = pin.item.marker.name ?? pin.item.marker.id.toUpperCase()
-        ctx.font = '400 22px Segoe UI, Arial, sans-serif'
+        ctx.font = '600 32px Segoe UI, Arial, sans-serif'
         ctx.textAlign = 'center'
         ctx.textBaseline = 'bottom'
-        ctx.lineWidth = 5
-        ctx.strokeStyle = 'rgba(5, 8, 18, 0.9)'
+        ctx.lineWidth = 3
+        ctx.strokeStyle = 'rgba(5, 8, 18, 0.95)'
         ctx.strokeText(label, fx + w / 2, fy - 4)
         ctx.fillStyle = '#fff8ea'
         ctx.fillText(label, fx + w / 2, fy - 4)
